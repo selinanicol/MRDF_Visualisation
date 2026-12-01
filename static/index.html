@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kollaborative Deepfake-Prüfung (MRDF_CE)</title>
+    <style>
+      :root {
+        --bg: #f4f6f9;
+        --card: #ffffff;
+        --primary: #0b2545;
+        --primary-light: #e8f0fe;
+        --accent: #e07a5f;
+        --danger: #c1121f;
+        --danger-bg: #fde8ea;
+        --safe: #1b7f5c;
+        --safe-bg: #e6f5ef;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --text: #1e293b;
+        --muted: #64748b;
+        --border: #cbd5e1;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      /* Header */
+      header {
+        background: linear-gradient(135deg, #0b2545 0%, #1d4ed8 100%);
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+      .study-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.88rem;
+        flex-wrap: wrap;
+      }
+      .study-controls select,
+      .study-controls input {
+        padding: 5px 9px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        font-size: 0.88rem;
+      }
+      .study-controls option {
+        color: #000;
+      }
+
+      /* Main Split Screen */
+      .container {
+        max-width: 1440px;
+        margin: 18px auto;
+        padding: 0 18px;
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+      @media (max-width: 1024px) {
+        .container {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .card {
+        background: var(--card);
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        padding: 18px 20px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      }
+
+      /* Left: Video Player & Timeline */
+      .video-wrapper {
+        position: relative;
+        background: #0f172a;
+        border-radius: 10px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      video,
+      canvas#simCanvas {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .sim-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        background: #f8fafc;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+      }
+      .btn {
+        padding: 7px 14px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text);
+        font-weight: 600;
+        font-size: 0.88rem;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .btn:hover {
+        background: #f1f5f9;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+      }
+      .btn-primary:hover {
+        background: #163a6b;
+      }
+      .btn-accent {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      .btn-accent:hover {
+        opacity: 0.92;
+      }
+
+      /* Interactive Timeline Bar with Peak Markers */
+      .timeline-box {
+        margin-top: 14px;
+      }
+      .timeline-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.82rem;
+        color: var(--muted);
+        margin-bottom: 5px;
+      }
+      .timeline-track {
+        position: relative;
+        height: 16px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .timeline-progress {
+        height: 100%;
+        background: #3b82f6;
+        border-radius: 999px;
+        width: 0%;
+        pointer-events: none;
+      }
+      .peak-pin {
+        position: absolute;
+        top: -5px;
+        width: 14px;
+        height: 26px;
+        border-radius: 4px;
+        transform: translateX(-50%);
+        cursor: pointer;
+        border: 2px solid #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+      .peak-pin.audio {
+        background: #d97706;
+      }
+      .peak-pin.video {
+        background: #2563eb;
+      }
+      .peak-pin.simultaneous {
+        background: #dc2626;
+      }
+
+      /* Right: Two-Pillar Decision Card */
+      .verdict-banner {
+        padding: 14px 16px;
+        border-radius: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+        border-left: 6px solid;
+      }
+      .verdict-banner.fake {
+        background: var(--danger-bg);
+        border-color: var(--danger);
+        color: #7f1d1d;
+      }
+      .verdict-banner.real {
+        background: var(--safe-bg);
+        border-color: var(--safe);
+        color: #14532d;
+      }
+      .verdict-title {
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        opacity: 0.85;
+      }
+      .verdict-main {
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+      .verdict-score {
+        font-size: 1.4rem;
+        font-weight: 800;
+      }
+
+      /* Two Pillars */
+      .pillars-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+      .pillar-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        background: #fafbfc;
+        text-align: center;
+      }
+      .pillar-header {
+        font-weight: 700;
+        font-size: 0.95rem;
+        margin-bottom: 8px;
+      }
+      .pillar-visual {
+        height: 120px;
+        width: 64px;
+        margin: 0 auto 8px;
+        background: #e2e8f0;
+        border-radius: 8px;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: flex-end;
+        border: 1px solid #cbd5e1;
+      }
+      .pillar-fill {
+        width: 100%;
+        transition:
+          height 0.4s ease,
+          background-color 0.3s ease;
+      }
+      .pillar-threshold-line {
+        position: absolute;
+        bottom: 50%;
+        left: 0;
+        right: 0;
+        border-top: 2px dashed #475569;
+        pointer-events: none;
+      }
+      .pillar-pct {
+        font-size: 1.15rem;
+        font-weight: 700;
+      }
+      .pillar-sub {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* Consistency & Salient Moment Boxes */
+      .info-row {
+        padding: 11px 14px;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        font-size: 0.92rem;
+        border: 1px solid var(--border);
+        background: #f8fafc;
+      }
+      .info-row.contradict {
+        background: var(--warn-bg);
+        border-color: #f59e0b;
+        color: #78350f;
+      }
+      .salient-box {
+        padding: 12px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      /* LLM Explanation Panel */
+      .llm-panel {
+        margin-top: 16px;
+        border-top: 1px solid var(--border);
+        padding-top: 14px;
+      }
+      .llm-output {
+        background: #f8fafc;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        margin-top: 10px;
+        font-size: 0.9rem;
+        max-height: 340px;
+        overflow-y: auto;
+      }
+      .llm-output h3 {
+        margin: 12px 0 4px;
+        font-size: 0.96rem;
+        color: var(--primary);
+      }
+      .llm-output h3:first-child {
+        margin-top: 0;
+      }
+      .llm-output p,
+      .llm-output ul {
+        margin: 4px 0 8px;
+      }
+
+      /* Decision Form */
+      .decision-box {
+        margin-top: 16px;
+        background: var(--primary-light);
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .decision-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      details.method-note {
+        margin-top: 12px;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      details.method-note summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--primary);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Video-Authentizitätsprüfung – Assistenzsystem (MRDF_CE)</h1>
+      <div class="study-controls">
+        <label
+          >Probanden-ID:
+          <input type="text" id="participantId" value="P01" size="6" />
+        </label>
+        <label
+          >Bedingung:
+          <select id="studyCondition" onchange="applyCondition()">
+            <option value="with_llm">
+              Bedingung A: Zwei-Säulen + 4-Stufen-LLM
+            </option>
+            <option value="visual_only">
+              Bedingung B: Nur Zwei-Säulen-Ansicht
+            </option>
+          </select>
+        </label>
+        <label
+          >Reihenfolge:
+          <select id="orderMode" onchange="initOrder()">
+            <option value="standard">Standard (S01–S12)</option>
+            <option value="seeded_random">Randomisiert (Seed 42)</option>
+          </select>
+        </label>
+        <label
+          >Video:
+          <select
+            id="scenarioSelect"
+            onchange="selectScenarioByIndex(this.selectedIndex)"
+          ></select>
+        </label>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- LINKE SPALTE: VIDEOPLAYER -->
+      <div class="card">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+          "
+        >
+          <strong id="videoTitle">Video wird geladen...</strong>
+          <span
+            id="videoModeBadge"
+            style="
+              font-size: 0.78rem;
+              padding: 2px 8px;
+              border-radius: 999px;
+              background: #e2e8f0;
+            "
+          ></span>
+        </div>
+
+        <div class="video-wrapper">
+          <video id="realVideo" controls style="display: none"></video>
+          <canvas id="simCanvas" width="640" height="360"></canvas>
+        </div>
+
+        <!-- Steuerung für Platzhalter-Player (falls noch kein FakeAVCeleb-MP4 im Ordner videos/ liegt) -->
+        <div class="sim-controls" id="simControls">
+          <button
+            class="btn btn-primary"
+            id="playPauseBtn"
+            onclick="togglePlay()"
+          >
+            ▶ Abspielen
+          </button>
+          <button class="btn" onclick="seekTo(0)">↺ Anfang</button>
+          <span
+            id="timeDisplay"
+            style="font-variant-numeric: tabular-nums; font-weight: 600"
+            >00:00 / 00:12</span
+          >
+          <span
+            style="font-size: 0.78rem; color: var(--muted); margin-left: auto"
+          >
+            Hinweis: Zeigt Simulations-Player, bis die MP4-Datei in
+            <code>videos/</code> liegt.
+          </span>
+        </div>
+
+        <!-- Zeitleiste mit klickbaren Peak-Markern -->
+        <div class="timeline-box">
+          <div class="timeline-label">
+            <span
+              >Zeitleiste & markierte Auffälligkeiten (&gt; 80 % Schwelle)</span
+            >
+            <span id="markerLegend"></span>
+          </div>
+          <div
+            class="timeline-track"
+            id="timelineTrack"
+            onclick="handleTimelineClick(event)"
+          >
+            <div class="timeline-progress" id="timelineProgress"></div>
+            <div id="timelinePins"></div>
+          </div>
+        </div>
+
+        <details class="method-note">
+          <summary>Wie entstehen diese Werte? (Methodik & Grenzen)</summary>
+          <p>
+            Das System wertet Ton und Bild zunächst über den gesamten Clip aus
+            (Gesamturteil sowie getrennte Clip-Bewertungen für Ton und Bild).
+            Für die Zeitmarken werden die Einzel-Klassifikatoren zusätzlich
+            Schritt für Schritt (25 Bilder/Sekunde) angewendet. Nur Stellen über
+            <strong>80 %</strong> werden als auffällig markiert; liegen Ton- und
+            Bild-Maximum innerhalb von <strong>0,5 Sekunden</strong>, werden sie
+            als <em>„Ton und Bild gleichzeitig“</em> zusammengefasst. Hohe Werte
+            sind ein statistischer Hinweis, kein Beweis.
+          </p>
+        </details>
+      </div>
+
+      <!-- RECHTE SPALTE: ZWEI-SÄULEN-ANSICHT & 4-STUFEN-LLM -->
+      <div class="card">
+        <!-- 1. Gesamturteil (m_logits) -->
+        <div class="verdict-banner real" id="verdictBanner">
+          <div>
+            <div class="verdict-title">Gesamturteil über den gesamten Clip</div>
+            <div class="verdict-main" id="verdictText">Unauffällig</div>
+          </div>
+          <div class="verdict-score" id="verdictScore">11 %</div>
+        </div>
+
+        <!-- 2. Zwei-Säulen-Ansicht (Clip-Ebene: Ton vs. Bild) -->
+        <div class="pillars-grid">
+          <div class="pillar-card">
+            <div class="pillar-header">Ton (Clip-Durchschnitt)</div>
+            <div class="pillar-visual">
+              <div
+                class="pillar-threshold-line"
+                title="50 % Entscheidungsschwelle"
+              ></div>
+              <div
+                class="pillar-fill"
+                id="audioFill"
+                style="height: 14%; background: var(--safe)"
+              ></div>
+            </div>
+            <div class="pillar-pct" id="audioPct">14 %</div>
+            <div class="pillar-sub" id="audioStatus">Isoliert unauffällig</div>
+          </div>
+
+          <div class="pillar-card">
+            <div class="pillar-header">Bild (Clip-Durchschnitt)</div>
+            <div class="pillar-visual">
+              <div
+                class="pillar-threshold-line"
+                title="50 % Entscheidungsschwelle"
+              ></div>
+              <div
+                class="pillar-fill"
+                id="videoFill"
+                style="height: 9%; background: var(--safe)"
+              ></div>
+            </div>
+            <div class="pillar-pct" id="videoPct">9 %</div>
+            <div class="pillar-sub" id="videoStatus">Isoliert unauffällig</div>
+          </div>
+        </div>
+
+        <!-- 3. Stützung vs. Widerspruch -->
+        <div class="info-row" id="consistencyBox">
+          <strong>Einordnung der Einzelspuren:</strong>
+          <span id="consistencyText">-</span>
+        </div>
+
+        <!-- 4. Auffälligste Stelle (> 0.80) -->
+        <div class="salient-box">
+          <div>
+            <div style="font-size: 0.8rem; color: var(--muted)">
+              Auffälligste Einzelstelle (Schwelle &gt; 80 %)
+            </div>
+            <strong id="salientText">Keine auffällige Stelle</strong>
+          </div>
+          <div id="jumpButtons"></div>
+        </div>
+
+        <!-- 5. 4-Stufen-LLM-Erklärung (Claude) -->
+        <div class="llm-panel" id="llmPanel">
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              gap: 8px;
+              flex-wrap: wrap;
+            "
+          >
+            <strong>KI-Erklärassistent (4-Stufen-Einordnung)</strong>
+            <button
+              class="btn btn-primary"
+              id="explainBtn"
+              onclick="requestExplanation()"
+            >
+              4-Stufen-Erklärung anfordern
+            </button>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 8px">
+            <input
+              type="text"
+              id="userQuestion"
+              placeholder="Optionale Rückfrage (z. B. Warum widersprechen sich Ton und Bild?)"
+              style="
+                flex: 1;
+                padding: 7px 10px;
+                border: 1px solid var(--border);
+                border-radius: 7px;
+              "
+            />
+            <button class="btn" onclick="requestExplanation()">Fragen</button>
+          </div>
+          <div class="llm-output" id="llmOutput">
+            Klicke auf <em>„4-Stufen-Erklärung anfordern“</em>, um eine
+            strukturierte Einordnung der aktuellen Werte zu erhalten.
+          </div>
+        </div>
+
+        <!-- 6. Studien-Entscheidungserfassung -->
+        <div class="decision-box">
+          <div style="font-weight: 700; font-size: 0.92rem">
+            Ihre eigene Einschätzung für die Studie:
+          </div>
+          <div class="decision-actions">
+            <label style="font-size: 0.85rem"
+              >Sicherheit (1–5):
+              <select id="confidenceSelect">
+                <option value="1">1 (sehr unsicher)</option>
+                <option value="2">2 (eher unsicher)</option>
+                <option value="3" selected>3 (mittel)</option>
+                <option value="4">4 (eher sicher)</option>
+                <option value="5">5 (sehr sicher)</option>
+              </select>
+            </label>
+            <button
+              class="btn"
+              style="border-color: var(--safe); color: var(--safe)"
+              onclick="submitStudyDecision(false)"
+            >
+              ✓ Video ist ECHT
+            </button>
+            <button
+              class="btn"
+              style="border-color: var(--danger); color: var(--danger)"
+              onclick="submitStudyDecision(true)"
+            >
+              ⚠ Video ist MANIPULIERT
+            </button>
+            <span
+              id="saveFeedback"
+              style="
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: var(--primary);
+              "
+            ></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let rawScenarios = [];
+      let orderedScenarios = [];
+      let currentIdx = 0;
+      let currentScenario = null;
+
+      // Player state
+      let useRealVideo = false;
+      let simTime = 0;
+      let simPlaying = false;
+      let lastFrameTs = null;
+
+      // Study tracking state
+      let scenarioStartTime = Date.now();
+      let usedLlmInCurrent = false;
+      let clickedMarkerInCurrent = false;
+
+      async function init() {
+        const res = await fetch("/api/study-config");
+        const data = await res.json();
+        rawScenarios = data.scenarios;
+        initOrder();
+        requestAnimationFrame(animationLoop);
+      }
+
+      function initOrder() {
+        const mode = document.getElementById("orderMode").value;
+        orderedScenarios = [...rawScenarios];
+        if (mode === "seeded_random") {
+          // Deterministischer Fisher-Yates-Shuffle mit Seed 42 für dokumentierte Studienreihenfolge
+          let seed = 42;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) % 4294967296;
+            return seed / 4294967296;
+          };
+          for (let i = orderedScenarios.length - 1; i > 0; i--) {
+            const j = Math.floor(rand() * (i + 1));
+            [orderedScenarios[i], orderedScenarios[j]] = [
+              orderedScenarios[j],
+              orderedScenarios[i],
+            ];
+          }
+        }
+        const sel = document.getElementById("scenarioSelect");
+        sel.innerHTML = "";
+        orderedScenarios.forEach((s, idx) => {
+          const opt = document.createElement("option");
+          opt.value = s.scenario_id;
+          opt.textContent = `${idx + 1}. ${s.scenario_id} (${s.duration_sec}s)`;
+          sel.appendChild(opt);
+        });
+        selectScenarioByIndex(0);
+      }
+
+      function applyCondition() {
+        const cond = document.getElementById("studyCondition").value;
+        document.getElementById("llmPanel").style.display =
+          cond === "with_llm" ? "block" : "none";
+      }
+
+      async function selectScenarioByIndex(idx) {
+        currentIdx = idx;
+        currentScenario = orderedScenarios[idx];
+        document.getElementById("scenarioSelect").selectedIndex = idx;
+
+        // Reset tracking
+        scenarioStartTime = Date.now();
+        usedLlmInCurrent = false;
+        clickedMarkerInCurrent = false;
+        document.getElementById("saveFeedback").textContent = "";
+        document.getElementById("llmOutput").innerHTML =
+          "Klicke auf <em>„4-Stufen-Erklärung anfordern“</em>, um eine strukturierte Einordnung der aktuellen Werte zu erhalten.";
+
+        const mo = currentScenario.model_outputs;
+        const an = currentScenario.analysis;
+
+        // 1. Gesamturteil
+        const mPct = Math.round(mo.m_fake_prob * 100);
+        const isFake = an.consistency.m_is_fake;
+        const banner = document.getElementById("verdictBanner");
+        banner.className = "verdict-banner " + (isFake ? "fake" : "real");
+        document.getElementById("verdictText").textContent = isFake
+          ? "Verdacht auf Manipulation"
+          : "Unauffällig (Echt)";
+        document.getElementById("verdictScore").textContent = `${mPct} %`;
+
+        // 2. Zwei Säulen
+        updatePillar("audio", mo.a_clip_fake_prob);
+        updatePillar("video", mo.v_clip_fake_prob);
+
+        // 3. Konsistenz
+        const cBox = document.getElementById("consistencyBox");
+        cBox.className =
+          "info-row" +
+          (an.consistency.status === "contradict" ? " contradict" : "");
+        document.getElementById("consistencyText").textContent =
+          an.consistency.summary_text;
+
+        // 4. Auffälligste Stelle & Sprung-Buttons
+        document.getElementById("salientText").textContent =
+          an.salient_moments.display_text;
+        const jumpDiv = document.getElementById("jumpButtons");
+        const pinsDiv = document.getElementById("timelinePins");
+        jumpDiv.innerHTML = "";
+        pinsDiv.innerHTML = "";
+
+        an.salient_moments.markers.forEach((m) => {
+          const btn = document.createElement("button");
+          btn.className = "btn btn-accent";
+          btn.textContent = `▶ Springe zu ${m.time_formatted}`;
+          btn.onclick = () => {
+            clickedMarkerInCurrent = true;
+            seekTo(m.time_sec);
+          };
+          jumpDiv.appendChild(btn);
+
+          const pin = document.createElement("div");
+          pin.className = `peak-pin ${m.type}`;
+          pin.style.left = `${(m.time_sec / currentScenario.duration_sec) * 100}%`;
+          pin.title = `${an.salient_moments.display_text} – Klicken zum Springen`;
+          pin.onclick = (e) => {
+            e.stopPropagation();
+            clickedMarkerInCurrent = true;
+            seekTo(m.time_sec);
+          };
+          pinsDiv.appendChild(pin);
+        });
+
+        // 5. Video laden (echtes MP4 prüfen, sonst Simulations-Canvas)
+        document.getElementById("videoTitle").textContent =
+          `Clip ${currentScenario.scenario_id} (${currentScenario.duration_sec.toFixed(1)} s)`;
+        const videoEl = document.getElementById("realVideo");
+        const simCanvas = document.getElementById("simCanvas");
+        const simControls = document.getElementById("simControls");
+        const badge = document.getElementById("videoModeBadge");
+
+        simPlaying = false;
+        simTime = 0;
+        document.getElementById("playPauseBtn").textContent = "▶ Abspielen";
+
+        try {
+          const headRes = await fetch(
+            `/videos/${currentScenario.video_filename}`,
+            { method: "HEAD" },
+          );
+          if (headRes.ok) {
+            useRealVideo = true;
+            videoEl.src = `/videos/${currentScenario.video_filename}`;
+            videoEl.style.display = "block";
+            simCanvas.style.display = "none";
+            simControls.style.display = "none";
+            badge.textContent = "FakeAVCeleb MP4";
+          } else {
+            throw new Error("No MP4");
+          }
+        } catch {
+          useRealVideo = false;
+          videoEl.pause();
+          videoEl.style.display = "none";
+          simCanvas.style.display = "block";
+          simControls.style.display = "flex";
+          badge.textContent = "Platzhalter-Player";
+          drawSimFrame();
+        }
+      }
+
+      function updatePillar(prefix, prob) {
+        const pct = Math.round(prob * 100);
+        const isHigh = prob >= 0.5;
+        const fill = document.getElementById(prefix + "Fill");
+        fill.style.height = `${Math.max(6, pct)}%`;
+        fill.style.backgroundColor = isHigh ? "var(--danger)" : "var(--safe)";
+        document.getElementById(prefix + "Pct").textContent = `${pct} %`;
+        document.getElementById(prefix + "Status").textContent = isHigh
+          ? "Isoliert auffällig"
+          : "Isoliert unauffällig";
+      }
+
+      function formatSec(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function togglePlay() {
+        if (useRealVideo) {
+          const v = document.getElementById("realVideo");
+          v.paused ? v.play() : v.pause();
+          return;
+        }
+        simPlaying = !simPlaying;
+        document.getElementById("playPauseBtn").textContent = simPlaying
+          ? "⏸ Pause"
+          : "▶ Abspielen";
+      }
+
+      function seekTo(sec) {
+        if (!currentScenario) return;
+        const clamped = Math.max(
+          0,
+          Math.min(sec, currentScenario.duration_sec),
+        );
+        if (useRealVideo) {
+          const v = document.getElementById("realVideo");
+          v.currentTime = clamped;
+          v.play();
+        } else {
+          simTime = clamped;
+          simPlaying = true;
+          document.getElementById("playPauseBtn").textContent = "⏸ Pause";
+          drawSimFrame();
+        }
+      }
+
+      function handleTimelineClick(e) {
+        if (!currentScenario) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        seekTo(ratio * currentScenario.duration_sec);
+      }
+
+      function drawSimFrame() {
+        if (!currentScenario) return;
+        const canvas = document.getElementById("simCanvas");
+        const ctx = canvas.getContext("2d");
+        const dur = currentScenario.duration_sec;
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Prüfen, ob wir nahe an einem Peak sind
+        const markers = currentScenario.analysis.salient_moments.markers;
+        const activeMarker = markers.find(
+          (m) => Math.abs(m.time_sec - simTime) <= 0.4,
+        );
+
+        ctx.strokeStyle = activeMarker ? "#e07a5f" : "#334155";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 24px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `Stimulus-Clip: ${currentScenario.scenario_id}`,
+          canvas.width / 2,
+          130,
+        );
+
+        ctx.font = "18px monospace";
+        ctx.fillStyle = "#93c5fd";
+        ctx.fillText(
+          `Zeitposition: ${formatSec(simTime)} / ${formatSec(dur)}  (Frame ${Math.round(simTime * 25)})`,
+          canvas.width / 2,
+          175,
+        );
+
+        if (activeMarker) {
+          ctx.fillStyle = "#fca5a5";
+          ctx.font = "bold 16px Segoe UI, sans-serif";
+          ctx.fillText(
+            `Markierte Stelle im Fokus: ${currentScenario.analysis.salient_moments.display_text}`,
+            canvas.width / 2,
+            225,
+          );
+        }
+
+        document.getElementById("timeDisplay").textContent =
+          `${formatSec(simTime)} / ${formatSec(dur)}`;
+        document.getElementById("timelineProgress").style.width =
+          `${(simTime / dur) * 100}%`;
+      }
+
+      function animationLoop(ts) {
+        if (lastFrameTs !== null && currentScenario) {
+          const dt = (ts - lastFrameTs) / 1000;
+          if (useRealVideo) {
+            const v = document.getElementById("realVideo");
+            const dur = v.duration || currentScenario.duration_sec;
+            document.getElementById("timelineProgress").style.width =
+              `${(v.currentTime / dur) * 100}%`;
+          } else if (simPlaying) {
+            simTime += dt;
+            if (simTime >= currentScenario.duration_sec) {
+              simTime = currentScenario.duration_sec;
+              simPlaying = false;
+              document.getElementById("playPauseBtn").textContent =
+                "▶ Abspielen";
+            }
+            drawSimFrame();
+          }
+        }
+        lastFrameTs = ts;
+        requestAnimationFrame(animationLoop);
+      }
+
+      function renderSimpleMarkdown(md) {
+        return md
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+          .replace(/^- (.*)$/gm, "<li>$1</li>")
+          .replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>")
+          .replace(/\n{2,}/g, "<br/>");
+      }
+
+      async function requestExplanation() {
+        if (!currentScenario) return;
+        usedLlmInCurrent = true;
+        const btn = document.getElementById("explainBtn");
+        const out = document.getElementById("llmOutput");
+        const q = document.getElementById("userQuestion").value;
+
+        btn.disabled = true;
+        out.innerHTML = "<em>Claude erstellt die 4-stufige Einordnung...</em>";
+
+        try {
+          const res = await fetch("/api/explain", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scenario_id: currentScenario.scenario_id,
+              user_question: q || null,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Fehler beim Abruf");
+          out.innerHTML =
+            renderSimpleMarkdown(data.explanation_markdown) +
+            `<div style="margin-top:8px; font-size:0.75rem; color:var(--muted);">Quelle: ${data.model}</div>`;
+        } catch (err) {
+          out.innerHTML = `<span style="color:var(--danger);">Fehler: ${err.message}</span>`;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function submitStudyDecision(isFake) {
+        if (!currentScenario) return;
+        const elapsed = (Date.now() - scenarioStartTime) / 1000;
+        const payload = {
+          participant_id:
+            document.getElementById("participantId").value || "anon",
+          condition: document.getElementById("studyCondition").value,
+          order_index: currentIdx + 1,
+          scenario_id: currentScenario.scenario_id,
+          user_judgment_is_fake: isFake,
+          confidence_rating: parseInt(
+            document.getElementById("confidenceSelect").value,
+            10,
+          ),
+          used_llm: usedLlmInCurrent,
+          clicked_peak_marker: clickedMarkerInCurrent,
+          decision_time_sec: elapsed,
+        };
+
+        const res = await fetch("/api/submit-decision", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.ok) {
+          document.getElementById("saveFeedback").textContent =
+            "✓ Gespeichert!";
+          if (currentIdx + 1 < orderedScenarios.length) {
+            setTimeout(() => selectScenarioByIndex(currentIdx + 1), 650);
+          } else {
+            document.getElementById("saveFeedback").textContent =
+              "✓ Alle 12 Videos abgeschlossen!";
+          }
+        }
+      }
+
+      init();
+    </script>
+  </body>
+</html>
