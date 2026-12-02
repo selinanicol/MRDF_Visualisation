@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 Code for Cross-Modality and Within-Modality Regularization for Audio-Visual DeepFake Detection. ([ICASSP 2024](https://arxiv.org/pdf/2401.05746.pdf))
 
 ## Environemt
@@ -73,3 +74,6 @@ If you use this code as part of any published research, we'd really appreciate i
 Some code is borrowed from 
 [ControlNet/LAV-DF](https://github.com/ControlNet/LAV-DF) and 
 [facebookresearch/av_hubert](https://github.com/facebookresearch/av_hubert).
+=======
+# MRDF_Visualisation
+>>>>>>> c0f0910b93c1a7d37267396d9a16bb352c79a7be

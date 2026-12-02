@@ -3,641 +3,597 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kollaborative Deepfake-Prüfung (MRDF_CE)</title>
-    <style>
-      :root {
-        --bg: #f4f6f9;
-        --card: #ffffff;
-        --primary: #0b2545;
-        --primary-light: #e8f0fe;
-        --accent: #e07a5f;
-        --danger: #c1121f;
-        --danger-bg: #fde8ea;
-        --safe: #1b7f5c;
-        --safe-bg: #e6f5ef;
-        --warn: #b45309;
-        --warn-bg: #fef3c7;
-        --text: #1e293b;
-        --muted: #64748b;
-        --border: #cbd5e1;
-      }
+    <title>MRDF // Multimodal Authenticity Visualisation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
 
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Space Grotesk"', "system-ui", "sans-serif"],
+              mono: ['"JetBrains Mono"', "monospace"],
+            },
+            colors: {
+              obsidian: {
+                950: "#070A10",
+                900: "#0C111D",
+                850: "#111827",
+                800: "#182234",
+                700: "#24324D",
+              },
+              cyber: {
+                cyan: "#06B6D4",
+                cyanGlow: "#22D3EE",
+                orange: "#F97316",
+                orangeGlow: "#FB923C",
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
       * {
-        box-sizing: border-box;
+        border-radius: 2px;
       }
       body {
-        margin: 0;
-        font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        line-height: 1.5;
+        font-family: "Space Grotesk", sans-serif;
+        background-color: #070a10;
+        color: #e2e8f0;
+        background-image:
+          linear-gradient(
+            to right,
+            rgba(36, 50, 77, 0.16) 1px,
+            transparent 1px
+          ),
+          linear-gradient(
+            to bottom,
+            rgba(36, 50, 77, 0.16) 1px,
+            transparent 1px
+          );
+        background-size: 32px 32px;
       }
 
-      /* Header */
-      header {
-        background: linear-gradient(135deg, #0b2545 0%, #1d4ed8 100%);
-        color: #fff;
-        padding: 14px 24px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      header h1 {
-        margin: 0;
-        font-size: 1.15rem;
-        font-weight: 600;
-      }
-      .study-controls {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.88rem;
-        flex-wrap: wrap;
-      }
-      .study-controls select,
-      .study-controls input {
-        padding: 5px 9px;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        background: rgba(255, 255, 255, 0.12);
-        color: #fff;
-        font-size: 0.88rem;
-      }
-      .study-controls option {
-        color: #000;
+      /* Flüssige Animation für die Echtzeit-Balken */
+      .telemetry-bar {
+        transition:
+          height 110ms cubic-bezier(0.22, 1, 0.36, 1),
+          background-color 180ms ease,
+          box-shadow 180ms ease;
       }
 
-      /* Main Split Screen */
-      .container {
-        max-width: 1440px;
-        margin: 18px auto;
-        padding: 0 18px;
-        display: grid;
-        grid-template-columns: 1.05fr 1fr;
-        gap: 20px;
-        align-items: start;
-      }
-      @media (max-width: 1024px) {
-        .container {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .card {
-        background: var(--card);
-        border-radius: 12px;
-        border: 1px solid var(--border);
-        padding: 18px 20px;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-      }
-
-      /* Left: Video Player & Timeline */
-      .video-wrapper {
-        position: relative;
-        background: #0f172a;
-        border-radius: 10px;
-        overflow: hidden;
-        aspect-ratio: 16 / 9;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      video,
-      canvas#simCanvas {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        display: block;
-      }
-      .sim-controls {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 10px;
-        background: #f8fafc;
-        padding: 8px 12px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-      }
-      .btn {
-        padding: 7px 14px;
-        border-radius: 7px;
-        border: 1px solid var(--border);
-        background: #fff;
-        color: var(--text);
-        font-weight: 600;
-        font-size: 0.88rem;
-        cursor: pointer;
-        transition: all 0.15s;
-      }
-      .btn:hover {
-        background: #f1f5f9;
-      }
-      .btn-primary {
-        background: var(--primary);
-        color: #fff;
-        border-color: var(--primary);
-      }
-      .btn-primary:hover {
-        background: #163a6b;
-      }
-      .btn-accent {
-        background: var(--accent);
-        color: #fff;
-        border-color: var(--accent);
-      }
-      .btn-accent:hover {
-        opacity: 0.92;
-      }
-
-      /* Interactive Timeline Bar with Peak Markers */
-      .timeline-box {
-        margin-top: 14px;
-      }
-      .timeline-label {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.82rem;
-        color: var(--muted);
-        margin-bottom: 5px;
-      }
-      .timeline-track {
-        position: relative;
-        height: 16px;
-        background: #e2e8f0;
-        border-radius: 999px;
-        cursor: pointer;
-      }
-      .timeline-progress {
-        height: 100%;
-        background: #3b82f6;
-        border-radius: 999px;
-        width: 0%;
-        pointer-events: none;
-      }
       .peak-pin {
         position: absolute;
         top: -5px;
-        width: 14px;
-        height: 26px;
-        border-radius: 4px;
+        width: 10px;
+        height: 22px;
         transform: translateX(-50%);
         cursor: pointer;
-        border: 2px solid #fff;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        border: 1px solid #070a10;
+        box-shadow: 0 0 10px rgba(249, 115, 22, 0.75);
+        transition: transform 0.15s ease;
+      }
+      .peak-pin:hover {
+        transform: translateX(-50%) scale(1.2);
       }
       .peak-pin.audio {
-        background: #d97706;
+        background: #f59e0b;
       }
       .peak-pin.video {
-        background: #2563eb;
+        background: #06b6d4;
       }
       .peak-pin.simultaneous {
-        background: #dc2626;
+        background: #f97316;
       }
 
-      /* Right: Two-Pillar Decision Card */
-      .verdict-banner {
-        padding: 14px 16px;
-        border-radius: 10px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 16px;
-        border-left: 6px solid;
-      }
-      .verdict-banner.fake {
-        background: var(--danger-bg);
-        border-color: var(--danger);
-        color: #7f1d1d;
-      }
-      .verdict-banner.real {
-        background: var(--safe-bg);
-        border-color: var(--safe);
-        color: #14532d;
-      }
-      .verdict-title {
+      /* Kompaktes Chat-Styling */
+      .chat-msg h3 {
+        font-weight: 700;
         font-size: 0.82rem;
+        color: #22d3ee;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        opacity: 0.85;
-      }
-      .verdict-main {
-        font-size: 1.25rem;
-        font-weight: 700;
-      }
-      .verdict-score {
-        font-size: 1.4rem;
-        font-weight: 800;
-      }
-
-      /* Two Pillars */
-      .pillars-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        margin-bottom: 14px;
-      }
-      .pillar-card {
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 12px 14px;
-        background: #fafbfc;
-        text-align: center;
-      }
-      .pillar-header {
-        font-weight: 700;
-        font-size: 0.95rem;
-        margin-bottom: 8px;
-      }
-      .pillar-visual {
-        height: 120px;
-        width: 64px;
-        margin: 0 auto 8px;
-        background: #e2e8f0;
-        border-radius: 8px;
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        align-items: flex-end;
-        border: 1px solid #cbd5e1;
-      }
-      .pillar-fill {
-        width: 100%;
-        transition:
-          height 0.4s ease,
-          background-color 0.3s ease;
-      }
-      .pillar-threshold-line {
-        position: absolute;
-        bottom: 50%;
-        left: 0;
-        right: 0;
-        border-top: 2px dashed #475569;
-        pointer-events: none;
-      }
-      .pillar-pct {
-        font-size: 1.15rem;
-        font-weight: 700;
-      }
-      .pillar-sub {
-        font-size: 0.8rem;
-        color: var(--muted);
-      }
-
-      /* Consistency & Salient Moment Boxes */
-      .info-row {
-        padding: 11px 14px;
-        border-radius: 8px;
-        margin-bottom: 12px;
-        font-size: 0.92rem;
-        border: 1px solid var(--border);
-        background: #f8fafc;
-      }
-      .info-row.contradict {
-        background: var(--warn-bg);
-        border-color: #f59e0b;
-        color: #78350f;
-      }
-      .salient-box {
-        padding: 12px 14px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: #fff;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-
-      /* LLM Explanation Panel */
-      .llm-panel {
-        margin-top: 16px;
-        border-top: 1px solid var(--border);
-        padding-top: 14px;
-      }
-      .llm-output {
-        background: #f8fafc;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 14px;
         margin-top: 10px;
-        font-size: 0.9rem;
-        max-height: 340px;
-        overflow-y: auto;
+        margin-bottom: 3px;
       }
-      .llm-output h3 {
-        margin: 12px 0 4px;
-        font-size: 0.96rem;
-        color: var(--primary);
-      }
-      .llm-output h3:first-child {
+      .chat-msg h3:first-child {
         margin-top: 0;
       }
-      .llm-output p,
-      .llm-output ul {
-        margin: 4px 0 8px;
+      .chat-msg p,
+      .chat-msg ul {
+        margin: 3px 0 6px;
+      }
+      .chat-msg ul {
+        padding-left: 16px;
+        list-style: square;
       }
 
-      /* Decision Form */
-      .decision-box {
-        margin-top: 16px;
-        background: var(--primary-light);
-        border: 1px solid #bfdbfe;
-        border-radius: 10px;
-        padding: 14px;
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
       }
-      .decision-actions {
-        display: flex;
-        gap: 10px;
-        margin-top: 8px;
-        flex-wrap: wrap;
-        align-items: center;
+      ::-webkit-scrollbar-track {
+        background: #0c111d;
       }
-
-      details.method-note {
-        margin-top: 12px;
-        font-size: 0.82rem;
-        color: var(--muted);
+      ::-webkit-scrollbar-thumb {
+        background: #24324d;
       }
-      details.method-note summary {
-        cursor: pointer;
-        font-weight: 600;
-        color: var(--primary);
+      ::-webkit-scrollbar-thumb:hover {
+        background: #06b6d4;
       }
     </style>
   </head>
-  <body>
-    <header>
-      <h1>Video-Authentizitätsprüfung – Assistenzsystem (MRDF_CE)</h1>
-      <div class="study-controls">
+  <body class="min-h-screen flex flex-col">
+    <!-- TOP TELEMETRY HEADER -->
+    <header
+      class="bg-obsidian-900/95 backdrop-blur border-b border-obsidian-700 px-5 lg:px-10 py-3 flex flex-wrap justify-between items-center gap-4"
+    >
+      <div class="flex items-center gap-3">
+        <div class="w-2.5 h-2.5 bg-cyber-cyan shadow-[0_0_10px_#06B6D4]"></div>
+        <span class="font-mono font-bold text-base tracking-wider text-white"
+          >MRDF // Visualisation</span
+        >
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <div
+          class="flex items-center gap-2 bg-obsidian-850 border border-obsidian-700 px-2.5 py-1"
+        >
+          <span class="font-mono text-slate-400">ID:</span>
+          <input
+            type="text"
+            id="participantId"
+            value="P01"
+            size="4"
+            class="bg-transparent font-mono text-white focus:outline-none border-b border-obsidian-700 focus:border-cyber-cyan"
+          />
+        </div>
+
+        <select
+          id="studyCondition"
+          onchange="applyCondition()"
+          class="bg-obsidian-850 border border-obsidian-700 text-slate-200 px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-cyber-cyan"
+        >
+          <option value="with_llm">MODE A // TELEMETRY + AI CHAT</option>
+          <option value="visual_only">MODE B // TELEMETRY ONLY</option>
+        </select>
+
+        <select
+          id="orderMode"
+          onchange="initOrder()"
+          class="bg-obsidian-850 border border-obsidian-700 text-slate-200 px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-cyber-cyan"
+        >
+          <option value="standard">SEQ: STANDARD (S01–S12)</option>
+          <option value="seeded_random">SEQ: SEEDED RANDOM</option>
+        </select>
+
+        <select
+          id="scenarioSelect"
+          onchange="selectScenarioByIndex(this.selectedIndex)"
+          class="bg-obsidian-800 border border-cyber-cyan/50 text-cyber-cyanGlow px-2.5 py-1.5 font-mono text-xs font-semibold focus:outline-none"
+        ></select>
+
         <label
-          >Probanden-ID:
-          <input type="text" id="participantId" value="P01" size="6" />
-        </label>
-        <label
-          >Bedingung:
-          <select id="studyCondition" onchange="applyCondition()">
-            <option value="with_llm">
-              Bedingung A: Zwei-Säulen + 4-Stufen-LLM
-            </option>
-            <option value="visual_only">
-              Bedingung B: Nur Zwei-Säulen-Ansicht
-            </option>
-          </select>
-        </label>
-        <label
-          >Reihenfolge:
-          <select id="orderMode" onchange="initOrder()">
-            <option value="standard">Standard (S01–S12)</option>
-            <option value="seeded_random">Randomisiert (Seed 42)</option>
-          </select>
-        </label>
-        <label
-          >Video:
-          <select
-            id="scenarioSelect"
-            onchange="selectScenarioByIndex(this.selectedIndex)"
-          ></select>
+          class="px-3.5 py-1.5 bg-cyber-orange hover:bg-cyber-orangeGlow text-obsidian-950 font-mono font-bold text-xs uppercase tracking-wider cursor-pointer transition shadow-[0_0_14px_rgba(249,115,22,0.3)]"
+        >
+          UPLOAD VIDEO
+          <input
+            type="file"
+            id="videoUploadInput"
+            accept="video/mp4,video/webm,video/quicktime"
+            class="hidden"
+            onchange="handleVideoUpload(event)"
+          />
         </label>
       </div>
     </header>
 
-    <div class="container">
-      <!-- LINKE SPALTE: VIDEOPLAYER -->
-      <div class="card">
-        <div
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-          "
-        >
-          <strong id="videoTitle">Video wird geladen...</strong>
+    <!-- MAIN WORKSPACE -->
+    <main
+      class="flex-1 max-w-[1520px] w-full mx-auto px-5 lg:px-10 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+    >
+      <!-- LINKE SPALTE (7 Spalten): VIDEO + TIMELINE + SPRUNG ZUR STELLE -->
+      <section
+        class="lg:col-span-7 bg-obsidian-900 border border-obsidian-700 p-4 shadow-xl"
+      >
+        <div class="flex justify-between items-center mb-3 gap-2">
+          <div class="flex items-center gap-2.5">
+            <span
+              id="livePulse"
+              class="w-2 h-2 bg-slate-500 inline-block"
+            ></span>
+            <h2
+              id="videoTitle"
+              class="font-mono text-sm font-bold text-white tracking-wide"
+            >
+              LADE STREAM...
+            </h2>
+          </div>
           <span
             id="videoModeBadge"
-            style="
-              font-size: 0.78rem;
-              padding: 2px 8px;
-              border-radius: 999px;
-              background: #e2e8f0;
-            "
+            class="font-mono text-[11px] px-2.5 py-0.5 bg-obsidian-800 border border-obsidian-700 text-cyber-cyan"
           ></span>
         </div>
 
-        <div class="video-wrapper">
-          <video id="realVideo" controls style="display: none"></video>
-          <canvas id="simCanvas" width="640" height="360"></canvas>
+        <!-- Video Viewport -->
+        <div
+          class="relative bg-obsidian-950 aspect-video flex items-center justify-center border border-obsidian-700 overflow-hidden"
+        >
+          <video
+            id="realVideo"
+            controls
+            class="w-full h-full object-contain hidden"
+          ></video>
+          <canvas
+            id="simCanvas"
+            width="640"
+            height="360"
+            class="w-full h-full object-contain block"
+          ></canvas>
         </div>
 
-        <!-- Steuerung für Platzhalter-Player (falls noch kein FakeAVCeleb-MP4 im Ordner videos/ liegt) -->
-        <div class="sim-controls" id="simControls">
+        <!-- Simulations-Steuerung -->
+        <div
+          id="simControls"
+          class="mt-3 bg-obsidian-850 border border-obsidian-700 px-3 py-2 flex flex-wrap items-center gap-3"
+        >
           <button
-            class="btn btn-primary"
             id="playPauseBtn"
             onclick="togglePlay()"
+            class="px-3.5 py-1.5 bg-cyber-cyan hover:bg-cyber-cyanGlow text-obsidian-950 font-mono text-xs font-bold uppercase tracking-wider transition"
           >
-            ▶ Abspielen
+            ▶ PLAY
           </button>
-          <button class="btn" onclick="seekTo(0)">↺ Anfang</button>
+          <button
+            onclick="seekTo(0)"
+            class="px-3 py-1.5 bg-obsidian-800 border border-obsidian-700 text-slate-200 font-mono text-xs hover:border-cyber-cyan transition"
+          >
+            ↺ RESET
+          </button>
           <span
             id="timeDisplay"
-            style="font-variant-numeric: tabular-nums; font-weight: 600"
-            >00:00 / 00:12</span
+            class="font-mono text-xs font-bold text-cyber-cyanGlow"
+            >00:00.0 / 00:12.0</span
           >
-          <span
-            style="font-size: 0.78rem; color: var(--muted); margin-left: auto"
-          >
-            Hinweis: Zeigt Simulations-Player, bis die MP4-Datei in
-            <code>videos/</code> liegt.
-          </span>
+          <span class="font-mono text-[11px] text-slate-400 ml-auto"></span>
         </div>
 
-        <!-- Zeitleiste mit klickbaren Peak-Markern -->
-        <div class="timeline-box">
-          <div class="timeline-label">
-            <span
-              >Zeitleiste & markierte Auffälligkeiten (&gt; 80 % Schwelle)</span
-            >
-            <span id="markerLegend"></span>
+        <!-- Interaktive Zeitleiste -->
+        <div class="mt-4">
+          <div
+            class="flex justify-between font-mono text-[11px] text-slate-400 mb-1.5"
+          >
+            <span>TIMELINE // ANOMALY MARKERS</span>
+            <span id="frameTelemetry" class="text-cyber-cyan">FRAME 000</span>
           </div>
           <div
-            class="timeline-track"
             id="timelineTrack"
             onclick="handleTimelineClick(event)"
+            class="relative h-3 bg-obsidian-800 border border-obsidian-700 cursor-pointer"
           >
-            <div class="timeline-progress" id="timelineProgress"></div>
-            <div id="timelinePins"></div>
+            <div
+              id="timelineProgress"
+              class="h-full bg-gradient-to-r from-cyber-cyan to-cyber-orange w-0 pointer-events-none"
+            ></div>
+            <div id="timelinePins" class="hidden"></div>
           </div>
         </div>
 
-        <details class="method-note">
-          <summary>Wie entstehen diese Werte? (Methodik & Grenzen)</summary>
-          <p>
-            Das System wertet Ton und Bild zunächst über den gesamten Clip aus
-            (Gesamturteil sowie getrennte Clip-Bewertungen für Ton und Bild).
-            Für die Zeitmarken werden die Einzel-Klassifikatoren zusätzlich
-            Schritt für Schritt (25 Bilder/Sekunde) angewendet. Nur Stellen über
-            <strong>80 %</strong> werden als auffällig markiert; liegen Ton- und
-            Bild-Maximum innerhalb von <strong>0,5 Sekunden</strong>, werden sie
-            als <em>„Ton und Bild gleichzeitig“</em> zusammengefasst. Hohe Werte
-            sind ein statistischer Hinweis, kein Beweis.
+        <!-- Direkt beim Video: Auffälligste Stellen & Sprung-Buttons (erscheinen nach Durchlauf) -->
+        <div
+          class="mt-4 bg-obsidian-950 border border-obsidian-700 border-l-4 border-l-cyber-orange p-3.5 flex flex-wrap justify-between items-center gap-3"
+        >
+          <div>
+            <div
+              class="font-mono text-[10px] uppercase tracking-widest text-cyber-orangeGlow"
+            >
+              PEAK DETECTION (&gt; 0.80)
+            </div>
+            <div
+              id="salientText"
+              class="text-sm font-semibold text-slate-400 mt-0.5"
+            >
+              Wird nach Videodurchlauf freigeschaltet...
+            </div>
+          </div>
+          <div id="jumpButtons" class="hidden flex-wrap gap-2"></div>
+        </div>
+
+        <details class="mt-3 text-xs text-slate-400">
+          <summary
+            class="cursor-pointer font-mono text-[11px] text-slate-300 hover:text-cyber-cyan"
+          >
+            [+] SYSTEM-SPEZIFIKATION &amp; METHODIK
+          </summary>
+          <p
+            class="mt-2 leading-relaxed text-slate-400 bg-obsidian-950 p-3 border border-obsidian-800"
+          >
+            Die Säulen starten bei
+            <strong class="text-slate-200">0 %</strong> und bewegen sich während
+            der Wiedergabe dynamisch mit den
+            <strong class="text-slate-200"
+              >zeitschrittweisen Modell-Werten</strong
+            >. Gesamturteil, Konsistenz und auffällige Zeitmarken (<strong
+              class="text-cyber-orangeGlow"
+              >&gt; 80 %</strong
+            >) werden nach dem Videodurchlauf freigeschaltet, um
+            unvoreingenommenes Beobachten zu ermöglichen.
           </p>
         </details>
-      </div>
+      </section>
 
-      <!-- RECHTE SPALTE: ZWEI-SÄULEN-ANSICHT & 4-STUFEN-LLM -->
-      <div class="card">
-        <!-- 1. Gesamturteil (m_logits) -->
-        <div class="verdict-banner real" id="verdictBanner">
-          <div>
-            <div class="verdict-title">Gesamturteil über den gesamten Clip</div>
-            <div class="verdict-main" id="verdictText">Unauffällig</div>
-          </div>
-          <div class="verdict-score" id="verdictScore">11 %</div>
-        </div>
-
-        <!-- 2. Zwei-Säulen-Ansicht (Clip-Ebene: Ton vs. Bild) -->
-        <div class="pillars-grid">
-          <div class="pillar-card">
-            <div class="pillar-header">Ton (Clip-Durchschnitt)</div>
-            <div class="pillar-visual">
-              <div
-                class="pillar-threshold-line"
-                title="50 % Entscheidungsschwelle"
-              ></div>
-              <div
-                class="pillar-fill"
-                id="audioFill"
-                style="height: 14%; background: var(--safe)"
-              ></div>
-            </div>
-            <div class="pillar-pct" id="audioPct">14 %</div>
-            <div class="pillar-sub" id="audioStatus">Isoliert unauffällig</div>
-          </div>
-
-          <div class="pillar-card">
-            <div class="pillar-header">Bild (Clip-Durchschnitt)</div>
-            <div class="pillar-visual">
-              <div
-                class="pillar-threshold-line"
-                title="50 % Entscheidungsschwelle"
-              ></div>
-              <div
-                class="pillar-fill"
-                id="videoFill"
-                style="height: 9%; background: var(--safe)"
-              ></div>
-            </div>
-            <div class="pillar-pct" id="videoPct">9 %</div>
-            <div class="pillar-sub" id="videoStatus">Isoliert unauffällig</div>
-          </div>
-        </div>
-
-        <!-- 3. Stützung vs. Widerspruch -->
-        <div class="info-row" id="consistencyBox">
-          <strong>Einordnung der Einzelspuren:</strong>
-          <span id="consistencyText">-</span>
-        </div>
-
-        <!-- 4. Auffälligste Stelle (> 0.80) -->
-        <div class="salient-box">
-          <div>
-            <div style="font-size: 0.8rem; color: var(--muted)">
-              Auffälligste Einzelstelle (Schwelle &gt; 80 %)
-            </div>
-            <strong id="salientText">Keine auffällige Stelle</strong>
-          </div>
-          <div id="jumpButtons"></div>
-        </div>
-
-        <!-- 5. 4-Stufen-LLM-Erklärung (Claude) -->
-        <div class="llm-panel" id="llmPanel">
-          <div
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              gap: 8px;
-              flex-wrap: wrap;
-            "
-          >
-            <strong>KI-Erklärassistent (4-Stufen-Einordnung)</strong>
-            <button
-              class="btn btn-primary"
-              id="explainBtn"
-              onclick="requestExplanation()"
+      <!-- RECHTE SPALTE (5 Spalten): LIVE-BALKEN-CONTAINER + KI-CHAT -->
+      <section class="lg:col-span-5 space-y-4">
+        <!-- GEMEINSAMER BALKEN-CONTAINER (STARTET BEI 0 %, PENDELT SICH LIVE EIN) -->
+        <div class="bg-obsidian-900 border border-obsidian-700 p-4 shadow-xl">
+          <div class="flex justify-between items-center mb-3">
+            <span
+              class="font-mono text-[11px] uppercase tracking-widest text-slate-400"
             >
-              4-Stufen-Erklärung anfordern
+              MODALITY TELEMETRY
+            </span>
+            <span
+              id="barModeTag"
+              class="font-mono text-[10px] px-2 py-0.5 bg-obsidian-800 border border-obsidian-700 text-slate-400"
+            >
+              BEREIT // START 0 %
+            </span>
+          </div>
+
+          <!-- Gesamturteil (wird nach Videodurchlauf enthüllt) -->
+          <div
+            id="verdictBanner"
+            class="p-3.5 border border-obsidian-700 border-l-4 border-l-slate-600 bg-obsidian-950 flex justify-between items-center mb-4"
+          >
+            <div>
+              <div
+                class="font-mono text-[10px] uppercase tracking-widest text-slate-400"
+              >
+                MULTIMODAL VERDICT (CLIP)
+              </div>
+              <div id="verdictText" class="text-lg font-bold text-slate-300">
+                Auswertung nach Videodurchlauf
+              </div>
+            </div>
+            <div
+              id="verdictScore"
+              class="font-mono text-2xl font-bold text-slate-500"
+            >
+              -- %
+            </div>
+          </div>
+
+          <!-- Beide Live-Säulen im selben Container -->
+          <div class="bg-obsidian-950 border border-obsidian-800 p-4">
+            <div class="grid grid-cols-2 gap-4 divide-x divide-obsidian-800">
+              <!-- Ton-Säule -->
+              <div class="text-center pr-2">
+                <div
+                  class="font-mono text-xs font-bold tracking-wider text-slate-200 mb-2"
+                >
+                  AUDIO
+                </div>
+                <div
+                  class="h-32 w-16 mx-auto bg-obsidian-900 relative flex items-end border border-obsidian-700 overflow-hidden"
+                >
+                  <div
+                    class="absolute bottom-[80%] left-0 right-0 border-t border-dotted border-cyber-orange/70 z-10"
+                    title="80 % Peak-Schwelle"
+                  ></div>
+                  <div
+                    class="absolute bottom-1/2 left-0 right-0 border-t border-dashed border-slate-500 z-10"
+                    title="50 % Schwelle"
+                  ></div>
+                  <div
+                    id="audioFill"
+                    class="telemetry-bar w-full bg-cyber-cyan"
+                    style="height: 0%"
+                  ></div>
+                </div>
+                <div
+                  id="audioPct"
+                  class="font-mono text-xl font-bold text-white mt-2"
+                >
+                  0 %
+                </div>
+                <div id="audioSub" class="font-mono text-[10px] text-slate-400">
+                  WARTE AUF PLAY
+                </div>
+              </div>
+
+              <!-- Bild-Säule -->
+              <div class="text-center pl-4">
+                <div
+                  class="font-mono text-xs font-bold tracking-wider text-slate-200 mb-2"
+                >
+                  VIDEO
+                </div>
+                <div
+                  class="h-32 w-16 mx-auto bg-obsidian-900 relative flex items-end border border-obsidian-700 overflow-hidden"
+                >
+                  <div
+                    class="absolute bottom-[80%] left-0 right-0 border-t border-dotted border-cyber-orange/70 z-10"
+                    title="80 % Peak-Schwelle"
+                  ></div>
+                  <div
+                    class="absolute bottom-1/2 left-0 right-0 border-t border-dashed border-slate-500 z-10"
+                    title="50 % Schwelle"
+                  ></div>
+                  <div
+                    id="videoFill"
+                    class="telemetry-bar w-full bg-cyber-cyan"
+                    style="height: 0%"
+                  ></div>
+                </div>
+                <div
+                  id="videoPct"
+                  class="font-mono text-xl font-bold text-white mt-2"
+                >
+                  0 %
+                </div>
+                <div id="videoSub" class="font-mono text-[10px] text-slate-400">
+                  WARTE AUF PLAY
+                </div>
+              </div>
+            </div>
+
+            <!-- Stützung / Widerspruch direkt darunter -->
+            <div
+              id="consistencyBox"
+              class="mt-4 pt-3 border-t border-obsidian-800 text-xs text-slate-500"
+            >
+              <span class="font-mono text-[11px] text-cyber-cyan font-bold"
+                >KONSISTENZ:</span
+              >
+              <span id="consistencyText"
+                >Wird nach Videodurchlauf angezeigt...</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERAKTIVER KI-ERKLÄR-CHAT (AUTO-TRIGGER NACH VIDEOENDE) -->
+        <div
+          id="llmPanel"
+          class="bg-obsidian-900 border border-obsidian-700 p-4 shadow-xl flex flex-col"
+        >
+          <div
+            class="flex justify-between items-center pb-2.5 mb-3 border-b border-obsidian-800"
+          >
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 bg-cyber-cyan inline-block"></span>
+              <h3
+                class="font-mono text-xs font-bold uppercase tracking-wider text-white"
+              >
+                AI EXPLANATION ASSISTANT
+              </h3>
+            </div>
+            <button
+              id="explainBtn"
+              onclick="triggerAutoExplanation(true)"
+              class="px-2.5 py-1 bg-obsidian-800 hover:bg-obsidian-700 border border-cyber-cyan/40 text-cyber-cyan font-mono text-[11px] transition"
+            >
+              ↻ JETZT ANALYSIEREN
             </button>
           </div>
-          <div style="display: flex; gap: 8px; margin-top: 8px">
+
+          <!-- Chat-Verlauf -->
+          <div
+            id="chatMessages"
+            class="space-y-3 max-h-80 overflow-y-auto pr-1 text-xs leading-relaxed"
+          >
+            <div
+              class="bg-obsidian-950 border border-obsidian-800 p-3 text-slate-300"
+            >
+              <span class="font-mono text-[10px] text-cyber-cyan block mb-1"
+                >SYSTEM // BEREIT</span
+              >
+              Spiele das Video ab. Nach dem Durchlauf erscheint hier automatisch
+              eine kompakte 4-Punkte-Einordnung – danach kannst du Rückfragen
+              stellen.
+            </div>
+          </div>
+
+          <!-- Chat-Eingabe -->
+          <form
+            onsubmit="handleChatSubmit(event)"
+            class="mt-3 pt-2.5 border-t border-obsidian-800 flex gap-2"
+          >
             <input
               type="text"
               id="userQuestion"
-              placeholder="Optionale Rückfrage (z. B. Warum widersprechen sich Ton und Bild?)"
-              style="
-                flex: 1;
-                padding: 7px 10px;
-                border: 1px solid var(--border);
-                border-radius: 7px;
-              "
+              placeholder="Kurze Rückfrage stellen..."
+              class="flex-1 px-3 py-2 bg-obsidian-950 border border-obsidian-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyber-cyan"
             />
-            <button class="btn" onclick="requestExplanation()">Fragen</button>
-          </div>
-          <div class="llm-output" id="llmOutput">
-            Klicke auf <em>„4-Stufen-Erklärung anfordern“</em>, um eine
-            strukturierte Einordnung der aktuellen Werte zu erhalten.
-          </div>
+            <button
+              type="submit"
+              id="sendChatBtn"
+              class="px-4 py-2 bg-cyber-cyan hover:bg-cyber-cyanGlow text-obsidian-950 font-mono font-bold text-xs uppercase tracking-wider transition"
+            >
+              SEND
+            </button>
+          </form>
         </div>
+      </section>
 
-        <!-- 6. Studien-Entscheidungserfassung -->
-        <div class="decision-box">
-          <div style="font-weight: 700; font-size: 0.92rem">
-            Ihre eigene Einschätzung für die Studie:
+      <!-- SEPARIERTE STUDIEN-ENTSCHEIDUNG (EIGENER BLOCK UNTEN) -->
+      <section class="lg:col-span-12 mt-2">
+        <div
+          class="bg-obsidian-900 border border-obsidian-700 border-t-2 border-t-cyber-orange p-5 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-5"
+        >
+          <div>
+            <div
+              class="font-mono text-[11px] uppercase tracking-widest text-cyber-orangeGlow font-bold"
+            >
+              STUDIEN-FRAGE
+            </div>
+            <h3 class="text-base font-bold text-white mt-0.5">
+              Ihre persönliche Einschätzung zu diesem Videoclip
+            </h3>
+            <p class="text-xs text-slate-400">
+              Bitte treffen Sie Ihr eigenes Urteil unter Berücksichtigung von
+              Video, Telemetrie und KI-Hinweisen.
+            </p>
           </div>
-          <div class="decision-actions">
-            <label style="font-size: 0.85rem"
-              >Sicherheit (1–5):
-              <select id="confidenceSelect">
-                <option value="1">1 (sehr unsicher)</option>
-                <option value="2">2 (eher unsicher)</option>
-                <option value="3" selected>3 (mittel)</option>
-                <option value="4">4 (eher sicher)</option>
-                <option value="5">5 (sehr sicher)</option>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <label
+              class="font-mono text-xs text-slate-300 bg-obsidian-950 border border-obsidian-700 px-3 py-2"
+            >
+              CONFIDENCE:
+              <select
+                id="confidenceSelect"
+                class="ml-1.5 bg-transparent text-cyber-cyanGlow font-bold focus:outline-none"
+              >
+                <option value="1" class="bg-obsidian-900">
+                  1 – Sehr unsicher
+                </option>
+                <option value="2" class="bg-obsidian-900">
+                  2 – Eher unsicher
+                </option>
+                <option value="3" selected class="bg-obsidian-900">
+                  3 – Mittel
+                </option>
+                <option value="4" class="bg-obsidian-900">
+                  4 – Eher sicher
+                </option>
+                <option value="5" class="bg-obsidian-900">
+                  5 – Sehr sicher
+                </option>
               </select>
             </label>
+
             <button
-              class="btn"
-              style="border-color: var(--safe); color: var(--safe)"
               onclick="submitStudyDecision(false)"
+              class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-mono font-bold text-xs uppercase tracking-wider transition"
             >
-              ✓ Video ist ECHT
+              ✓ ECHT
             </button>
+
             <button
-              class="btn"
-              style="border-color: var(--danger); color: var(--danger)"
               onclick="submitStudyDecision(true)"
+              class="px-5 py-2.5 bg-cyber-orange hover:bg-cyber-orangeGlow text-obsidian-950 font-mono font-bold text-xs uppercase tracking-wider transition"
             >
-              ⚠ Video ist MANIPULIERT
+              ⚠ MANIPULIERT
             </button>
+
             <span
               id="saveFeedback"
-              style="
-                font-size: 0.82rem;
-                font-weight: 600;
-                color: var(--primary);
-              "
+              class="font-mono text-xs font-bold text-cyber-cyanGlow"
             ></span>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
 
     <script>
       let rawScenarios = [];
@@ -645,13 +601,15 @@
       let currentIdx = 0;
       let currentScenario = null;
 
-      // Player state
+      // Player & Realtime Telemetry State
       let useRealVideo = false;
       let simTime = 0;
       let simPlaying = false;
       let lastFrameTs = null;
+      let autoExplainedForCurrent = false;
+      let clipCompletedOnce = false;
 
-      // Study tracking state
+      // Study Tracking
       let scenarioStartTime = Date.now();
       let usedLlmInCurrent = false;
       let clickedMarkerInCurrent = false;
@@ -660,6 +618,17 @@
         const res = await fetch("/api/study-config");
         const data = await res.json();
         rawScenarios = data.scenarios;
+
+        const videoEl = document.getElementById("realVideo");
+        videoEl.addEventListener("ended", () => {
+          onVideoFinished();
+        });
+        videoEl.addEventListener("pause", () => {
+          if (!videoEl.ended && videoEl.currentTime > 0 && clipCompletedOnce) {
+            updateBarsToClipAverage();
+          }
+        });
+
         initOrder();
         requestAnimationFrame(animationLoop);
       }
@@ -668,7 +637,6 @@
         const mode = document.getElementById("orderMode").value;
         orderedScenarios = [...rawScenarios];
         if (mode === "seeded_random") {
-          // Deterministischer Fisher-Yates-Shuffle mit Seed 42 für dokumentierte Studienreihenfolge
           let seed = 42;
           const rand = () => {
             seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -682,36 +650,103 @@
             ];
           }
         }
+        rebuildScenarioDropdown();
+        selectScenarioByIndex(0);
+      }
+
+      function rebuildScenarioDropdown() {
         const sel = document.getElementById("scenarioSelect");
         sel.innerHTML = "";
         orderedScenarios.forEach((s, idx) => {
           const opt = document.createElement("option");
           opt.value = s.scenario_id;
-          opt.textContent = `${idx + 1}. ${s.scenario_id} (${s.duration_sec}s)`;
+          const labelName = s.is_custom_upload
+            ? `UPLOAD: ${s.display_name}`
+            : s.scenario_id;
+          opt.textContent = `[${String(idx + 1).padStart(2, "0")}] ${labelName} (${s.duration_sec}s)`;
           sel.appendChild(opt);
         });
-        selectScenarioByIndex(0);
       }
 
       function applyCondition() {
         const cond = document.getElementById("studyCondition").value;
         document.getElementById("llmPanel").style.display =
-          cond === "with_llm" ? "block" : "none";
+          cond === "with_llm" ? "flex" : "none";
       }
 
-      async function selectScenarioByIndex(idx) {
-        currentIdx = idx;
-        currentScenario = orderedScenarios[idx];
-        document.getElementById("scenarioSelect").selectedIndex = idx;
+      function getVideoDurationFromFile(file) {
+        return new Promise((resolve) => {
+          const tempVideo = document.createElement("video");
+          tempVideo.preload = "metadata";
+          tempVideo.onloadedmetadata = () => {
+            window.URL.revokeObjectURL(tempVideo.src);
+            resolve(tempVideo.duration || 10.0);
+          };
+          tempVideo.onerror = () => resolve(10.0);
+          tempVideo.src = URL.createObjectURL(file);
+        });
+      }
 
-        // Reset tracking
-        scenarioStartTime = Date.now();
-        usedLlmInCurrent = false;
-        clickedMarkerInCurrent = false;
-        document.getElementById("saveFeedback").textContent = "";
-        document.getElementById("llmOutput").innerHTML =
-          "Klicke auf <em>„4-Stufen-Erklärung anfordern“</em>, um eine strukturierte Einordnung der aktuellen Werte zu erhalten.";
+      async function handleVideoUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
 
+        document.getElementById("videoTitle").textContent =
+          "ANALYSIERE UPLOAD (MRDF_CE CPU)...";
+        const durationSec = await getVideoDurationFromFile(file);
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const res = await fetch(
+            `/api/upload-video?duration_sec=${encodeURIComponent(durationSec)}`,
+            {
+              method: "POST",
+              body: formData,
+            },
+          );
+          const newScenario = await res.json();
+          if (!res.ok)
+            throw new Error(newScenario.detail || "Upload fehlgeschlagen");
+
+          orderedScenarios.unshift(newScenario);
+          rebuildScenarioDropdown();
+          await selectScenarioByIndex(0);
+        } catch (err) {
+          alert("Fehler beim Video-Upload: " + err.message);
+        } finally {
+          event.target.value = "";
+        }
+      }
+
+      // Versteckt Gesamturteil, Konsistenz, Pins & Jump-Buttons vor dem ersten Durchlauf
+      function hidePostVideoInsights() {
+        const banner = document.getElementById("verdictBanner");
+        const scoreEl = document.getElementById("verdictScore");
+        banner.className =
+          "p-3.5 border border-obsidian-700 border-l-4 border-l-slate-600 bg-obsidian-950 flex justify-between items-center mb-4";
+        document.getElementById("verdictText").textContent =
+          "Auswertung nach Videodurchlauf";
+        scoreEl.className = "font-mono text-2xl font-bold text-slate-500";
+        scoreEl.textContent = "-- %";
+
+        document.getElementById("consistencyText").textContent =
+          "Wird nach Videodurchlauf angezeigt...";
+        document.getElementById("consistencyBox").className =
+          "mt-4 pt-3 border-t border-obsidian-800 text-xs text-slate-500";
+
+        document.getElementById("timelinePins").classList.add("hidden");
+        document.getElementById("salientText").textContent =
+          "Wird nach Videodurchlauf freigeschaltet...";
+        document.getElementById("salientText").className =
+          "text-sm font-semibold text-slate-400 mt-0.5";
+        document.getElementById("jumpButtons").classList.add("hidden");
+        document.getElementById("jumpButtons").classList.remove("flex");
+      }
+
+      // Enthüllt Gesamturteil, Konsistenz, Pins & Jump-Buttons nach dem Videodurchlauf
+      function revealPostVideoInsights() {
+        if (!currentScenario) return;
         const mo = currentScenario.model_outputs;
         const an = currentScenario.analysis;
 
@@ -719,27 +754,68 @@
         const mPct = Math.round(mo.m_fake_prob * 100);
         const isFake = an.consistency.m_is_fake;
         const banner = document.getElementById("verdictBanner");
-        banner.className = "verdict-banner " + (isFake ? "fake" : "real");
-        document.getElementById("verdictText").textContent = isFake
-          ? "Verdacht auf Manipulation"
-          : "Unauffällig (Echt)";
-        document.getElementById("verdictScore").textContent = `${mPct} %`;
+        const scoreEl = document.getElementById("verdictScore");
+        if (isFake) {
+          banner.className =
+            "p-3.5 border border-cyber-orange/40 border-l-4 border-l-cyber-orange bg-obsidian-950 flex justify-between items-center mb-4";
+          scoreEl.className =
+            "font-mono text-2xl font-bold text-cyber-orangeGlow";
+          document.getElementById("verdictText").textContent =
+            "Verdacht auf Manipulation";
+        } else {
+          banner.className =
+            "p-3.5 border border-emerald-500/30 border-l-4 border-l-emerald-500 bg-obsidian-950 flex justify-between items-center mb-4";
+          scoreEl.className = "font-mono text-2xl font-bold text-emerald-400";
+          document.getElementById("verdictText").textContent =
+            "Unauffällig (Echt)";
+        }
+        scoreEl.textContent = `${mPct} %`;
 
-        // 2. Zwei Säulen
-        updatePillar("audio", mo.a_clip_fake_prob);
-        updatePillar("video", mo.v_clip_fake_prob);
-
-        // 3. Konsistenz
+        // 2. Konsistenz
         const cBox = document.getElementById("consistencyBox");
         cBox.className =
-          "info-row" +
-          (an.consistency.status === "contradict" ? " contradict" : "");
+          an.consistency.status === "contradict"
+            ? "mt-4 pt-3 border-t border-cyber-orange/40 bg-cyber-orange/10 px-2.5 py-2 text-xs text-orange-200"
+            : "mt-4 pt-3 border-t border-obsidian-800 text-xs text-slate-300";
         document.getElementById("consistencyText").textContent =
           an.consistency.summary_text;
 
-        // 4. Auffälligste Stelle & Sprung-Buttons
+        // 3. Zeitmarken & Sprung-Buttons
+        document.getElementById("timelinePins").classList.remove("hidden");
         document.getElementById("salientText").textContent =
           an.salient_moments.display_text;
+        document.getElementById("salientText").className =
+          "text-sm font-semibold text-white mt-0.5";
+        const jumpDiv = document.getElementById("jumpButtons");
+        jumpDiv.classList.remove("hidden");
+        jumpDiv.classList.add("flex");
+      }
+
+      async function selectScenarioByIndex(idx) {
+        currentIdx = idx;
+        currentScenario = orderedScenarios[idx];
+        document.getElementById("scenarioSelect").selectedIndex = idx;
+
+        scenarioStartTime = Date.now();
+        usedLlmInCurrent = false;
+        clickedMarkerInCurrent = false;
+        autoExplainedForCurrent = false;
+        clipCompletedOnce = false;
+        document.getElementById("saveFeedback").textContent = "";
+
+        document.getElementById("chatMessages").innerHTML = `
+        <div class="bg-obsidian-950 border border-obsidian-800 p-3 text-slate-300">
+          <span class="font-mono text-[10px] text-cyber-cyan block mb-1">SYSTEM // CLIP ${currentScenario.scenario_id} GELADEN</span>
+          Spiele das Video ab, um die Live-Balken zu beobachten. Nach Videoende werden Gesamturteil, Zeitmarken und die kompakte KI-Einordnung freigeschaltet.
+        </div>
+      `;
+
+        // Alles vorab verstecken & Balken auf 0 % setzen
+        hidePostVideoInsights();
+        resetBarsToZero();
+
+        // Jump-Buttons und Pins schon im DOM vorbereiten (bleiben bis Videoende versteckt)
+        const an = currentScenario.analysis;
         const jumpDiv = document.getElementById("jumpButtons");
         const pinsDiv = document.getElementById("timelinePins");
         jumpDiv.innerHTML = "";
@@ -747,8 +823,9 @@
 
         an.salient_moments.markers.forEach((m) => {
           const btn = document.createElement("button");
-          btn.className = "btn btn-accent";
-          btn.textContent = `▶ Springe zu ${m.time_formatted}`;
+          btn.className =
+            "px-3 py-1.5 bg-cyber-orange hover:bg-cyber-orangeGlow text-obsidian-950 font-mono text-xs font-bold uppercase tracking-wider transition";
+          btn.textContent = `▶ ${m.label || "JUMP " + m.time_formatted}`;
           btn.onclick = () => {
             clickedMarkerInCurrent = true;
             seekTo(m.time_sec);
@@ -758,7 +835,7 @@
           const pin = document.createElement("div");
           pin.className = `peak-pin ${m.type}`;
           pin.style.left = `${(m.time_sec / currentScenario.duration_sec) * 100}%`;
-          pin.title = `${an.salient_moments.display_text} – Klicken zum Springen`;
+          pin.title = `${m.label || an.salient_moments.display_text} – Klicken zum Springen`;
           pin.onclick = (e) => {
             e.stopPropagation();
             clickedMarkerInCurrent = true;
@@ -767,9 +844,12 @@
           pinsDiv.appendChild(pin);
         });
 
-        // 5. Video laden (echtes MP4 prüfen, sonst Simulations-Canvas)
-        document.getElementById("videoTitle").textContent =
-          `Clip ${currentScenario.scenario_id} (${currentScenario.duration_sec.toFixed(1)} s)`;
+        // Video laden
+        const titleLabel = currentScenario.is_custom_upload
+          ? `UPLOAD // ${currentScenario.display_name}`
+          : `STREAM // ${currentScenario.scenario_id} (${currentScenario.duration_sec.toFixed(1)}s)`;
+        document.getElementById("videoTitle").textContent = titleLabel;
+
         const videoEl = document.getElementById("realVideo");
         const simCanvas = document.getElementById("simCanvas");
         const simControls = document.getElementById("simControls");
@@ -777,7 +857,17 @@
 
         simPlaying = false;
         simTime = 0;
-        document.getElementById("playPauseBtn").textContent = "▶ Abspielen";
+        document.getElementById("playPauseBtn").textContent = "▶ PLAY";
+
+        if (currentScenario.is_custom_upload && currentScenario.video_url) {
+          useRealVideo = true;
+          videoEl.src = currentScenario.video_url;
+          videoEl.classList.remove("hidden");
+          simCanvas.classList.add("hidden");
+          simControls.classList.add("hidden");
+          badge.textContent = "CUSTOM MP4";
+          return;
+        }
 
         try {
           const headRes = await fetch(
@@ -787,52 +877,168 @@
           if (headRes.ok) {
             useRealVideo = true;
             videoEl.src = `/videos/${currentScenario.video_filename}`;
-            videoEl.style.display = "block";
-            simCanvas.style.display = "none";
-            simControls.style.display = "none";
-            badge.textContent = "FakeAVCeleb MP4";
+            videoEl.classList.remove("hidden");
+            simCanvas.classList.add("hidden");
+            simControls.classList.add("hidden");
+            badge.textContent = "FAKEAVCELEB MP4";
           } else {
             throw new Error("No MP4");
           }
         } catch {
           useRealVideo = false;
           videoEl.pause();
-          videoEl.style.display = "none";
-          simCanvas.style.display = "block";
-          simControls.style.display = "flex";
-          badge.textContent = "Platzhalter-Player";
+          videoEl.classList.add("hidden");
+          simCanvas.classList.remove("hidden");
+          simControls.classList.remove("hidden");
+          badge.textContent = "SIMULATED STREAM";
           drawSimFrame();
         }
       }
 
-      function updatePillar(prefix, prob) {
+      function setBarVisual(prefix, prob, clipAvgProb, mode) {
+        // mode: "zero" | "live" | "clip"
         const pct = Math.round(prob * 100);
-        const isHigh = prob >= 0.5;
+        const avgPct = Math.round(clipAvgProb * 100);
         const fill = document.getElementById(prefix + "Fill");
-        fill.style.height = `${Math.max(6, pct)}%`;
-        fill.style.backgroundColor = isHigh ? "var(--danger)" : "var(--safe)";
-        document.getElementById(prefix + "Pct").textContent = `${pct} %`;
-        document.getElementById(prefix + "Status").textContent = isHigh
-          ? "Isoliert auffällig"
-          : "Isoliert unauffällig";
+        const pctEl = document.getElementById(prefix + "Pct");
+        const subEl = document.getElementById(prefix + "Sub");
+
+        if (fill) {
+          fill.style.height = `${pct === 0 ? 0 : Math.max(4, pct)}%`;
+
+          if (prob > 0.8) {
+            fill.style.backgroundColor = "#F97316";
+            fill.style.boxShadow = "0 0 14px rgba(249, 115, 22, 0.75)";
+          } else if (prob >= 0.5) {
+            fill.style.backgroundColor = "#F59E0B";
+            fill.style.boxShadow = "0 0 8px rgba(245, 158, 11, 0.4)";
+          } else {
+            fill.style.backgroundColor = "#06B6D4";
+            fill.style.boxShadow = "none";
+          }
+        }
+
+        if (pctEl) {
+          if (prob > 0.8) {
+            pctEl.className =
+              "font-mono text-xl font-bold text-cyber-orangeGlow mt-2";
+          } else if (prob >= 0.5) {
+            pctEl.className = "font-mono text-xl font-bold text-amber-400 mt-2";
+          } else {
+            pctEl.className = "font-mono text-xl font-bold text-white mt-2";
+          }
+          pctEl.textContent = `${pct} %`;
+        }
+
+        if (subEl) {
+          if (mode === "zero") {
+            subEl.textContent = "WARTE AUF PLAY";
+          } else if (mode === "live") {
+            subEl.textContent = clipCompletedOnce
+              ? `LIVE | CLIP-Ø: ${avgPct} %`
+              : "LIVE FRAME-WERT";
+          } else {
+            subEl.textContent = `CLIP-Ø: ${avgPct} %`;
+          }
+        }
+      }
+
+      function resetBarsToZero() {
+        if (!currentScenario) return;
+        const barModeTag = document.getElementById("barModeTag");
+        if (barModeTag) {
+          barModeTag.textContent = "BEREIT // START 0 %";
+          barModeTag.className =
+            "font-mono text-[10px] px-2 py-0.5 bg-obsidian-800 border border-obsidian-700 text-slate-400";
+        }
+        document.getElementById("livePulse").className =
+          "w-2 h-2 bg-slate-500 inline-block";
+        document.getElementById("frameTelemetry").textContent = "FRAME 000";
+
+        setBarVisual(
+          "audio",
+          0.0,
+          currentScenario.model_outputs.a_clip_fake_prob,
+          "zero",
+        );
+        setBarVisual(
+          "video",
+          0.0,
+          currentScenario.model_outputs.v_clip_fake_prob,
+          "zero",
+        );
+      }
+
+      function updateBarsToClipAverage() {
+        if (!currentScenario) return;
+        const mo = currentScenario.model_outputs;
+        const barModeTag = document.getElementById("barModeTag");
+        if (barModeTag) {
+          barModeTag.textContent = "CLIP-DURCHSCHNITT";
+          barModeTag.className =
+            "font-mono text-[10px] px-2 py-0.5 bg-obsidian-800 border border-obsidian-700 text-slate-300";
+        }
+        document.getElementById("livePulse").className =
+          "w-2 h-2 bg-slate-500 inline-block";
+
+        setBarVisual("audio", mo.a_clip_fake_prob, mo.a_clip_fake_prob, "clip");
+        setBarVisual("video", mo.v_clip_fake_prob, mo.v_clip_fake_prob, "clip");
+      }
+
+      function updateBarsForTime(timeSec, durationSec) {
+        if (!currentScenario) return;
+        const mo = currentScenario.model_outputs;
+        const aSteps = mo.a_step_fake_probs || [];
+        const vSteps = mo.v_step_fake_probs || [];
+
+        if (aSteps.length === 0 || vSteps.length === 0) return;
+
+        const ratio = Math.max(
+          0,
+          Math.min(0.9999, timeSec / Math.max(0.1, durationSec)),
+        );
+        const stepIdx = Math.floor(ratio * aSteps.length);
+
+        const barModeTag = document.getElementById("barModeTag");
+        if (barModeTag) {
+          barModeTag.textContent = "● LIVE FRAME-SYNC";
+          barModeTag.className =
+            "font-mono text-[10px] px-2 py-0.5 bg-cyber-cyan/15 border border-cyber-cyan text-cyber-cyanGlow";
+        }
+        document.getElementById("livePulse").className =
+          "w-2 h-2 bg-cyber-cyan animate-ping inline-block";
+        document.getElementById("frameTelemetry").textContent =
+          `FRAME ${String(stepIdx).padStart(3, "0")}`;
+
+        setBarVisual("audio", aSteps[stepIdx], mo.a_clip_fake_prob, "live");
+        setBarVisual("video", vSteps[stepIdx], mo.v_clip_fake_prob, "live");
       }
 
       function formatSec(sec) {
         const m = Math.floor(sec / 60);
         const s = Math.floor(sec % 60);
-        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        const tenths = Math.floor((sec % 1) * 10);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${tenths}`;
       }
 
       function togglePlay() {
+        if (!currentScenario) return;
         if (useRealVideo) {
           const v = document.getElementById("realVideo");
           v.paused ? v.play() : v.pause();
           return;
         }
+        if (simTime >= currentScenario.duration_sec) {
+          simTime = 0;
+          resetBarsToZero();
+        }
         simPlaying = !simPlaying;
         document.getElementById("playPauseBtn").textContent = simPlaying
-          ? "⏸ Pause"
-          : "▶ Abspielen";
+          ? "⏸ PAUSE"
+          : "▶ PLAY";
+        if (!simPlaying && simTime > 0 && clipCompletedOnce) {
+          updateBarsToClipAverage();
+        }
       }
 
       function seekTo(sec) {
@@ -844,12 +1050,24 @@
         if (useRealVideo) {
           const v = document.getElementById("realVideo");
           v.currentTime = clamped;
-          v.play();
+          if (clamped === 0) {
+            v.pause();
+            resetBarsToZero();
+          } else {
+            v.play();
+          }
         } else {
           simTime = clamped;
-          simPlaying = true;
-          document.getElementById("playPauseBtn").textContent = "⏸ Pause";
-          drawSimFrame();
+          if (clamped === 0) {
+            simPlaying = false;
+            document.getElementById("playPauseBtn").textContent = "▶ PLAY";
+            resetBarsToZero();
+            drawSimFrame();
+          } else {
+            simPlaying = true;
+            document.getElementById("playPauseBtn").textContent = "⏸ PAUSE";
+            drawSimFrame();
+          }
         }
       }
 
@@ -860,47 +1078,74 @@
         seekTo(ratio * currentScenario.duration_sec);
       }
 
+      function onVideoFinished() {
+        clipCompletedOnce = true;
+        updateBarsToClipAverage();
+        revealPostVideoInsights();
+
+        const cond = document.getElementById("studyCondition").value;
+        if (cond === "with_llm" && !autoExplainedForCurrent) {
+          autoExplainedForCurrent = true;
+          triggerAutoExplanation(false);
+        }
+      }
+
       function drawSimFrame() {
         if (!currentScenario) return;
         const canvas = document.getElementById("simCanvas");
         const ctx = canvas.getContext("2d");
         const dur = currentScenario.duration_sec;
 
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = "#070A10";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Prüfen, ob wir nahe an einem Peak sind
+        ctx.strokeStyle = "#182234";
+        ctx.lineWidth = 1;
+        for (let x = 40; x < canvas.width; x += 40) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, canvas.height);
+          ctx.stroke();
+        }
+        for (let y = 40; y < canvas.height; y += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(canvas.width, y);
+          ctx.stroke();
+        }
+
         const markers = currentScenario.analysis.salient_moments.markers;
         const activeMarker = markers.find(
-          (m) => Math.abs(m.time_sec - simTime) <= 0.4,
+          (m) => Math.abs(m.time_sec - simTime) <= 0.45,
         );
 
-        ctx.strokeStyle = activeMarker ? "#e07a5f" : "#334155";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+        ctx.strokeStyle =
+          clipCompletedOnce && activeMarker ? "#F97316" : "#06B6D4";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
 
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = "bold 24px Segoe UI, sans-serif";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 22px 'JetBrains Mono', monospace";
         ctx.textAlign = "center";
         ctx.fillText(
-          `Stimulus-Clip: ${currentScenario.scenario_id}`,
+          `Dummy-Video // ${currentScenario.scenario_id}`,
           canvas.width / 2,
-          130,
+          140,
         );
 
-        ctx.font = "18px monospace";
-        ctx.fillStyle = "#93c5fd";
+        ctx.font = "15px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#22D3EE";
         ctx.fillText(
-          `Zeitposition: ${formatSec(simTime)} / ${formatSec(dur)}  (Frame ${Math.round(simTime * 25)})`,
+          `TIMECODE: ${formatSec(simTime)} / ${formatSec(dur)}  |  FRAME ${Math.round(simTime * 25)}`,
           canvas.width / 2,
-          175,
+          180,
         );
 
-        if (activeMarker) {
-          ctx.fillStyle = "#fca5a5";
-          ctx.font = "bold 16px Segoe UI, sans-serif";
+        if (clipCompletedOnce && activeMarker) {
+          ctx.fillStyle = "#FB923C";
+          ctx.font = "bold 14px 'JetBrains Mono', monospace";
           ctx.fillText(
-            `Markierte Stelle im Fokus: ${currentScenario.analysis.salient_moments.display_text}`,
+            `[!] ANOMALY PEAK: ${activeMarker.label || currentScenario.analysis.salient_moments.display_text}`,
             canvas.width / 2,
             225,
           );
@@ -920,15 +1165,21 @@
             const dur = v.duration || currentScenario.duration_sec;
             document.getElementById("timelineProgress").style.width =
               `${(v.currentTime / dur) * 100}%`;
+            if (!v.paused && !v.ended) {
+              updateBarsForTime(v.currentTime, dur);
+            }
           } else if (simPlaying) {
             simTime += dt;
             if (simTime >= currentScenario.duration_sec) {
               simTime = currentScenario.duration_sec;
               simPlaying = false;
-              document.getElementById("playPauseBtn").textContent =
-                "▶ Abspielen";
+              document.getElementById("playPauseBtn").textContent = "▶ PLAY";
+              drawSimFrame();
+              onVideoFinished();
+            } else {
+              drawSimFrame();
+              updateBarsForTime(simTime, currentScenario.duration_sec);
             }
-            drawSimFrame();
           }
         }
         lastFrameTs = ts;
@@ -941,40 +1192,99 @@
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
           .replace(/^### (.*)$/gm, "<h3>$1</h3>")
-          .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*\*(.*?)\*\*/g, "<strong class='text-white'>$1</strong>")
           .replace(/^- (.*)$/gm, "<li>$1</li>")
           .replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>")
           .replace(/\n{2,}/g, "<br/>");
       }
 
-      async function requestExplanation() {
-        if (!currentScenario) return;
-        usedLlmInCurrent = true;
-        const btn = document.getElementById("explainBtn");
-        const out = document.getElementById("llmOutput");
-        const q = document.getElementById("userQuestion").value;
+      function appendChatMessage(role, htmlContent, metaLabel = "") {
+        const chatBox = document.getElementById("chatMessages");
+        const wrapper = document.createElement("div");
 
-        btn.disabled = true;
-        out.innerHTML = "<em>Claude erstellt die 4-stufige Einordnung...</em>";
+        if (role === "user") {
+          wrapper.className =
+            "ml-8 bg-obsidian-800 border border-cyber-cyan/40 p-3 text-white";
+          wrapper.innerHTML = `
+          <span class="font-mono text-[10px] text-cyber-cyanGlow block mb-1">DU // RÜCKFRAGE</span>
+          <div>${htmlContent}</div>
+        `;
+        } else {
+          wrapper.className =
+            "mr-4 bg-obsidian-950 border border-obsidian-700 border-l-2 border-l-cyber-cyan p-3 text-slate-300 chat-msg";
+          wrapper.innerHTML = `
+          <span class="font-mono text-[10px] text-cyber-cyan block mb-1">AI ASSISTANT ${metaLabel ? "// " + metaLabel : ""}</span>
+          <div>${htmlContent}</div>
+        `;
+        }
+
+        chatBox.appendChild(wrapper);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        return wrapper;
+      }
+
+      async function handleChatSubmit(e) {
+        e.preventDefault();
+        const input = document.getElementById("userQuestion");
+        const text = input.value.trim();
+        if (!text || !currentScenario) return;
+
+        input.value = "";
+        appendChatMessage("user", text.replace(/</g, "&lt;"));
+        await fetchAssistantReply(text);
+      }
+
+      async function triggerAutoExplanation(isManualClick) {
+        if (!currentScenario) return;
+        if (isManualClick) {
+          revealPostVideoInsights();
+          appendChatMessage(
+            "user",
+            "Bitte gib mir die kompakte Einordnung zu diesem Clip.",
+          );
+        }
+        await fetchAssistantReply(null);
+      }
+
+      async function fetchAssistantReply(userQuestion) {
+        usedLlmInCurrent = true;
+        const sendBtn = document.getElementById("sendChatBtn");
+        const explainBtn = document.getElementById("explainBtn");
+        sendBtn.disabled = true;
+        explainBtn.disabled = true;
+
+        const loadingBubble = appendChatMessage(
+          "assistant",
+          "<span class='font-mono text-cyber-cyan animate-pulse'>Erstelle kompakte Einordnung...</span>",
+        );
 
         try {
+          const bodyPayload = {
+            scenario_id: currentScenario.scenario_id,
+            user_question: userQuestion,
+            custom_scenario: currentScenario.is_custom_upload
+              ? currentScenario
+              : null,
+          };
           const res = await fetch("/api/explain", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              scenario_id: currentScenario.scenario_id,
-              user_question: q || null,
-            }),
+            body: JSON.stringify(bodyPayload),
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || "Fehler beim Abruf");
-          out.innerHTML =
-            renderSimpleMarkdown(data.explanation_markdown) +
-            `<div style="margin-top:8px; font-size:0.75rem; color:var(--muted);">Quelle: ${data.model}</div>`;
+
+          loadingBubble.innerHTML = `
+          <span class="font-mono text-[10px] text-cyber-cyan block mb-1">AI ASSISTANT // ${data.model}</span>
+          <div>${renderSimpleMarkdown(data.explanation_markdown)}</div>
+        `;
         } catch (err) {
-          out.innerHTML = `<span style="color:var(--danger);">Fehler: ${err.message}</span>`;
+          loadingBubble.innerHTML = `<span class="text-cyber-orangeGlow font-mono">Fehler: ${err.message}</span>`;
         } finally {
-          btn.disabled = false;
+          sendBtn.disabled = false;
+          explainBtn.disabled = false;
+          const chatBox = document.getElementById("chatMessages");
+          chatBox.scrollTop = chatBox.scrollHeight;
         }
       }
 
@@ -1005,12 +1315,14 @@
 
         if (res.ok) {
           document.getElementById("saveFeedback").textContent =
-            "✓ Gespeichert!";
-          if (currentIdx + 1 < orderedScenarios.length) {
-            setTimeout(() => selectScenarioByIndex(currentIdx + 1), 650);
-          } else {
-            document.getElementById("saveFeedback").textContent =
-              "✓ Alle 12 Videos abgeschlossen!";
+            currentScenario.is_custom_upload
+              ? "✓ UPLOAD BEWERTET"
+              : "✓ GESPEICHERT";
+          if (
+            !currentScenario.is_custom_upload &&
+            currentIdx + 1 < orderedScenarios.length
+          ) {
+            setTimeout(() => selectScenarioByIndex(currentIdx + 1), 700);
           }
         }
       }
