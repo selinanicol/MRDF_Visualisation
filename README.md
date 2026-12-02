@@ -1,79 +1,97 @@
-<<<<<<< HEAD
-Code for Cross-Modality and Within-Modality Regularization for Audio-Visual DeepFake Detection. ([ICASSP 2024](https://arxiv.org/pdf/2401.05746.pdf))
+# MRDF // Multimodal Authenticity Visualisation & Explainable AI
 
-## Environemt
-Python=3.8, Pytorch=1.13, pytorch_lightning==1.7.7, CUDA=11.6
-```
-conda create -n df116 python=3.8
-pip install -r requirements.txt
-```
+Eine interaktive Web-Anwendung zur Evaluation hilfreicher Visualisierungen und KI-Erklärungen für multimodale Deepfake-Detektoren (basierend auf der **MRDF**-Architektur: [https://github.com/Vincent-ZHQ/MRDF](https://github.com/Vincent-ZHQ/MRDF)).
 
-## Code Structure
-```
--- dataset (FakeAVCeleb)
--- model: 
-    avhubert (download from https://github.com/facebookresearch/av_hubert/tree/main/avhubert) with some small changes, ImageEncoder.py, model.py
-    model realted files (__init__, avdf, avdf_ensemble, avdf_multiclass, avdf_multilabel, mrdf_margin, mrdf_ce)
--- fairseq: (download from https://github.com/facebookresearch/fairseq with some small changes)
--- outputs: log, results, ckpts
--- data/FakeAVCeleb_v1.2: path to the dataset (FakeAVCeleb) and splits (5 folds)
--- utils: loss, figure, utils
--- main.py
--- train.py
--- test.py
--- requirements.txt
-```
+Die Plattform kombiniert eine **25-fps-Echtzeit-Telemetrie** für Audio- und Videospuren mit einem **4-stufigen KI-Erklärassistenten** (Claude API mit automatischem Regel-Fallback) sowie einer integrierten **Studien-Datenerfassung** für Nutzertests.
 
-## Data Preparation
-[FakeAVCeleb](https://sites.google.com/view/fakeavcelebdash-lab/) is an audio-visual deepfake detection dataset. FakeAVCeleb consists of 500 real videos and over 20,000 fake videos, spanning five ethnic groups, each with 100 real videos from 100 subjects. As there are no official split methods, we provide a balanced split method with a 1:1:1:1 ratio across four categories,  FakeAudio-FakeVideo (FAFV), FakeAudio-RealVideo (FARV), RealAudio-FakeVideo (RAFV), and RealAudio-RealVideo (RARV), and use 500 video from each category with one video from one subject for each category. In total, we have 2000 videos and split them into 5 folds and utilize a subject-independent 5-fold-cross-validation strategy for equitable comparisons. The subjects for testing are not seen during training for each fold.
+---
 
-## Train and Test
+## Funktionsübersicht
 
- For direct inference on FakeAVCeleb, we provide the pretrained checkpoint example [here](https://drive.google.com/drive/folders/1WdfkPRlzX-3Y4xSSS7F9WrR_Hdqpdudw?usp=sharing). The related dataset [splits](https://drive.google.com/drive/folders/1JOo_uA0vmHZaKj3LB6QG55THXkYRClhG?usp=drive_link) are also available
+- **Echtzeit-Telemetrie (25 fps):** Während der Videowiedergabe starten die Balken für **Audio** und **Video** bei `0 %` und synchronisieren sich framegenau mit den Modell-Wahrscheinlichkeiten.
+- **Unvoreingenommene Erstansicht:** Gesamturteil (`m_logits`), Konsistenzprüfung zwischen Einzelspuren und Gesamturteil sowie auffällige Zeitmarken (`> 80 %` Schwelle) werden erst nach vollständigem Videodurchlauf freigeschaltet.
+- **Zeitmarken & Direkt-Sprung:** Auffällige Stellen über `80 %` werden auf der Zeitleiste markiert und über direkte Jump-Buttons ansteuerbar gemacht (inkl. automatischer Zusammenfassung gleichzeitiger Audio-/Video-Peaks innerhalb von `0,5 s`).
+- **4-Stufen-KI-Erklärassistent:** Nach Videoende (oder auf Klick) liefert der Chat eine prägnante Einordnung entlang von 4 Stufen (Befund & Konsistenz, Zeitmarken, neutrale Beobachtungstipps, Datenbasis & Modellgrenzen) ohne Halluzination technischer Artefakte. Rückfragen sind direkt im Chat möglich.
+- **Studien-Modus & Logging:** Unterstützt zwei Versuchsbedingungen (`MODE A: Telemetry + AI Chat` vs. `MODE B: Telemetry Only`), deterministische Randomisierung (`Seed 42`), eigene Video-Uploads und automatisches Logging aller Entscheidungen (inkl. Reaktionszeit, Confidence-Rating und Interaktionen).
 
-```
-## train example
-CUDA_VISIBLE_DEVICES=0 python train.py \
-  --model_type MRDF_CE --save_name MRDF_CE \
-  --data_root ./data/FakeAVCeleb_v1.2/ \
-  --dataset fakeavceleb
+---
 
-CUDA_VISIBLE_DEVICES=0 python train.py \
-  --model_type MRDF_Margin --save_name MRDF_Margin \
-  --data_root ./data/FakeAVCeleb_v1.2/ \
-  --dataset fakeavceleb
+## Projektstruktur
 
-## test example
-CUDA_VISIBLE_DEVICES=0 python test.py \
-  --data_root ./data/FakeAVCeleb_v1.2/ \
-  --checkpoint /Path/To/MRDF_Margin_train_2.ckpt \
-  --train_fold train_2.txt --model_type MRDF_Margin
-
-CUDA_VISIBLE_DEVICES=0 python test.py \
-  --data_root ./data/FakeAVCeleb_v1.2/ \
-  --checkpoint /Path/To/MRDF_CE_train_2.ckpt \
-  --train_fold train_2.txt --model_type MRDF_CE
-```
-More examples could be seen in sript/train.sh and sript/test.sh. Due to the environment difference, the results could be a little different with those we reported in the paper. 
-
-
-
-## Citations
-If you use this code as part of any published research, we'd really appreciate it if you could cite the following paper:
 ```text
-@article{zou2024cross,
-  title={Cross-Modality and Within-Modality Regularization for Audio-Visual DeepFake Detection},
-  author={Zou, Heqing and Shen, Meng and Hu, Yuchen and Chen, Chen and Chng, Eng Siong and Rajan, Deepu},
-  journal={arXiv preprint arXiv:2401.05746},
-  year={2024}
-}
+.
+├── app.py                        # FastAPI-Backend, Claude-Integration & Studien-API
+├── generate_study_scenarios.py   # Generator für die 12 kalibrierten Studien-Szenarien (S01–S12)
+├── static/
+│   └── index.html                # Frontend (Tailwind CSS, Echtzeit-Canvas/Player & Chat-UI)
+├── data/
+│   ├── study_scenarios.json      # Generierte Szenario-Daten (wird automatisch erzeugt)
+│   └── study_responses.jsonl     # Gespeicherte Teilnehmer-Bewertungen (wird bei Nutzung erzeugt)
+├── videos/                       # Optional: Echte MP4-Stimuli (z. B. aus FakeAVCeleb)
+└── uploads/                      # Temporärer Speicher für hochgeladene eigene Videos
 ```
 
-## Acknowledgements
+## Voraussetzungen
 
-Some code is borrowed from 
-[ControlNet/LAV-DF](https://github.com/ControlNet/LAV-DF) and 
-[facebookresearch/av_hubert](https://github.com/facebookresearch/av_hubert).
-=======
-# MRDF_Visualisation
->>>>>>> c0f0910b93c1a7d37267396d9a16bb352c79a7be
+- Python 3.10+ (empfohlen: Python 3.11 – 3.14)
+- Optional: Ein Anthropic API-Key (ANTHROPIC_API_KEY) für dynamische Chat-Antworten über Claude. Hinweis: Ohne API-Key funktioniert die Anwendung vollständig weiter, da automatisch ein strukturierter Regel-Fallback greift.
+
+## Installation & Einrichtung
+
+Windows (PowerShell)
+
+```
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux/macOS
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Abhängigkeiten installieren
+
+```
+pip install fastapi uvicorn numpy anthropic python-multipart
+```
+
+Studiendaten generieren
+
+```
+python generate_study_scenarios.py
+```
+
+Anwendung starten
+
+```
+uvicorn app:app --host 127.0.0.1 --port 8000 --reload
+```
+
+## Optionale Erweiterung
+
+**Eigene MP4-Videos für die 12 Szenarien hinterlegen**
+
+Standardmäßig nutzt das Frontend einen integrierten 25-fps-Simulations-Player, falls keine Videodateien vorliegen. Um echte Videoclips abzuspielen, lege die entsprechenden MP4-Dateien im Ordner videos/ nach folgendem Namensschema ab:
+
+- S01_RealVideo-RealAudio.mp4
+
+- S02_RealVideo-RealAudio.mp4
+
+- ... bis S12_RealVideo-RealAudio.mp4
+
+## Studien-Auswertung
+
+Alle abgegebenen Bewertungen über den Bereich (Studien-Frage) werden fortlaufend im JSON-Lines-Format unter data/study_responses.jsonl gespeichert. Jeder Eintrag enthält:
+
+- `participant_id` & `condition` (`with_llm` oder `visual_only`)
+
+- `scenario_id` & `order_index`
+
+- `user_judgment_is_fake` (true / false) & `confidence_rating` (1–5)
+
+- `used_llm` & `clicked_peak_marker` (Interaktions-Tracking)
+
+- `decision_time_sec` (Bearbeitungsdauer pro Clip in Sekunden)
