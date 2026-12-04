@@ -3,5 +3,5 @@
 *.pt
 *.pth
 
-.env
+*.env
 
