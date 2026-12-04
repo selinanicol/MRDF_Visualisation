@@ -2,3 +2,6 @@
 .venv/
 *.pt
 *.pth
+
+.env
+
