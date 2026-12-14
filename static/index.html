@@ -872,7 +872,7 @@
         try {
           const headRes = await fetch(
             `/videos/${currentScenario.video_filename}`,
-            { method: "HEAD" },
+            { method: "GET" },
           );
           if (headRes.ok) {
             useRealVideo = true;

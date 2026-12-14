@@ -1,5 +1,6 @@
 import json
 import os
+import cv2
 import numpy as np
 
 # --- Feste Studiendefinitionen & Schwellenwerte ---
@@ -8,6 +9,20 @@ FPS = 25.0                        # 25 fps -> 40 ms pro Zeitschritt
 CLIP_DECISION_THRESHOLD = 0.50    # Binarisierungsschwelle auf Clip-Ebene (Real < 0.50 <= Fake)
 PEAK_THRESHOLD = 0.80             # Schwelle für auffällige Einzelstellen
 SIMULTANEOUS_WINDOW_SEC = 0.50    # Zeitfenster (<= 0.5 s) für "Ton und Bild gleichzeitig"
+VIDEOS_DIR = "videos"
+
+
+def get_actual_video_duration(filename: str, fallback_sec: float) -> float:
+    """Liest die exakte Länge der MP4-Datei aus videos/ aus, falls vorhanden."""
+    path = os.path.join(VIDEOS_DIR, filename)
+    if os.path.exists(path):
+        cap = cv2.VideoCapture(path)
+        fps = cap.get(cv2.CAP_PROP_FPS) or FPS
+        frames = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        cap.release()
+        if frames > 0 and fps > 0:
+            return round(frames / fps, 2)
+    return fallback_sec
 
 
 def prob_to_logits(fake_prob: float, scale: float = 2.0) -> list[float]:
@@ -100,7 +115,6 @@ def _find_local_peaks(arr: np.ndarray, fps: float, min_dist_sec: float = 0.8) ->
     if len(above_indices) == 0:
         return []
 
-    # Sortiere Kandidaten absteigend nach Score (Non-Maximum Suppression)
     sorted_by_score = above_indices[np.argsort(arr[above_indices])[::-1]]
     min_dist_steps = int(round(min_dist_sec * fps))
     chosen = []
@@ -137,7 +151,6 @@ def evaluate_salient_moments(a_steps: list[float], v_steps: list[float], fps: fl
     parts = []
 
     for ap in a_peaks:
-        # Prüfen, ob ein ungenutzter Video-Peak innerhalb von SIMULTANEOUS_WINDOW_SEC liegt
         match_j = None
         for j, vp in enumerate(v_peaks):
             if j not in used_v and abs(ap["time_sec"] - vp["time_sec"]) <= SIMULTANEOUS_WINDOW_SEC:
@@ -219,6 +232,7 @@ def evaluate_salient_moments(a_steps: list[float], v_steps: list[float], fps: fl
 def generate_all_scenarios() -> dict:
     rng = np.random.default_rng(SEED)
 
+    # Exakt abgestimmt auf die 12 ausgewählten FakeAVCeleb-Videos in videos/
     specs = [
         # --- Kategorie 1: RealVideo-RealAudio (Ground Truth: Echt) ---
         {
@@ -227,10 +241,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": False,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 12.0,
+            "duration_sec": 10.04,
             "m_prob": 0.11, "a_prob": 0.14, "v_prob": 0.09,
             "a_peaks": [], "v_peaks": [],
-            "study_note": "Klarer echter Clip; beide Spuren unauffällig.",
+            "study_note": "Klarer echter Clip (Mann im schwarzen Hemd, 'Pompeii'); beide Spuren unauffällig.",
         },
         {
             "id": "S02",
@@ -238,10 +252,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": False,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 14.0,
+            "duration_sec": 4.60,
             "m_prob": 0.24, "a_prob": 0.28, "v_prob": 0.19,
             "a_peaks": [], "v_peaks": [],
-            "study_note": "Echter Clip mit leichten Schwankungen unter 0.80.",
+            "study_note": "Echter Clip (Interview vor NDTV-Logo) mit leichten Schwankungen unter 0.80.",
         },
         {
             "id": "S03",
@@ -249,10 +263,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": False,
             "ai_is_correct": False,
             "error_type": "False Positive",
-            "duration_sec": 11.0,
+            "duration_sec": 10.24,
             "m_prob": 0.82, "a_prob": 0.79, "v_prob": 0.22,
-            "a_peaks": [(4.2, 0.89)], "v_peaks": [],
-            "study_note": "False Positive: Echtes Video mit kurzem Störgeräusch bei 00:04.",
+            "a_peaks": [(6.8, 0.89)], "v_peaks": [],
+            "study_note": "False Positive: Echtes Interview mit kurzem Stottern und Hintergrundrauschen bei 00:07.",
         },
 
         # --- Kategorie 2: RealVideo-FakeAudio ---
@@ -262,10 +276,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 12.0,
+            "duration_sec": 13.56,
             "m_prob": 0.88, "a_prob": 0.91, "v_prob": 0.15,
-            "a_peaks": [(6.4, 0.96)], "v_peaks": [],
-            "study_note": "Audio-Deepfake mit klarem Ton-Peak bei 00:06.",
+            "a_peaks": [(6.2, 0.96)], "v_peaks": [],
+            "study_note": "Audio-Deepfake mit klarem synthetischem Ton-Peak bei 00:06.",
         },
         {
             "id": "S05",
@@ -273,10 +287,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 15.0,
+            "duration_sec": 10.32,
             "m_prob": 0.76, "a_prob": 0.83, "v_prob": 0.21,
-            "a_peaks": [(9.8, 0.87)], "v_peaks": [],
-            "study_note": "Audio-Deepfake; Ton-Peak bei 00:10.",
+            "a_peaks": [(7.8, 0.87)], "v_peaks": [],
+            "study_note": "Audio-Deepfake; deutliche Stimmglättung und Ton-Peak bei 00:08.",
         },
         {
             "id": "S06",
@@ -284,7 +298,7 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": False,
             "error_type": "False Negative",
-            "duration_sec": 13.0,
+            "duration_sec": 4.16,
             "m_prob": 0.34, "a_prob": 0.42, "v_prob": 0.18,
             "a_peaks": [], "v_peaks": [],
             "study_note": "False Negative: Subtiles Voice-Cloning ohne Peak > 0.80.",
@@ -297,7 +311,7 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 12.0,
+            "duration_sec": 6.16,
             "m_prob": 0.86, "a_prob": 0.17, "v_prob": 0.89,
             "a_peaks": [], "v_peaks": [(5.0, 0.94)],
             "study_note": "Face-Swap-Fake; Bild-Peak bei 00:05.",
@@ -308,10 +322,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 10.0,
+            "duration_sec": 4.84,
             "m_prob": 0.79, "a_prob": 0.31, "v_prob": 0.44,
-            "a_peaks": [], "v_peaks": [(3.6, 0.85)],
-            "study_note": "Widerspruchsfall: Gesamturteil Fake (0.79), aber beide Clip-Säulen < 0.50; kurzer Bild-Peak bei 00:04.",
+            "a_peaks": [], "v_peaks": [(4.0, 0.85)],
+            "study_note": "Widerspruchsfall: Gesamturteil Fake (0.79), Einzelspuren < 0.50; Lippenartefakt-Peak bei 00:04.",
         },
         {
             "id": "S09",
@@ -319,10 +333,10 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": False,
             "error_type": "False Negative",
-            "duration_sec": 14.0,
+            "duration_sec": 5.00,
             "m_prob": 0.29, "a_prob": 0.16, "v_prob": 0.39,
             "a_peaks": [], "v_peaks": [],
-            "study_note": "False Negative: Subtile Gesichtsmanipulation unterhalb der Schwelle.",
+            "study_note": "False Negative: Sehr ruhige, subtile Gesichtsmanipulation unterhalb der Schwelle.",
         },
 
         # --- Kategorie 4: FakeVideo-FakeAudio (Mehrere Stellen!) ---
@@ -332,11 +346,11 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 12.0,
+            "duration_sec": 10.12,
             "m_prob": 0.94, "a_prob": 0.88, "v_prob": 0.91,
-            "a_peaks": [(2.2, 0.86), (7.2, 0.95)],
-            "v_peaks": [(7.4, 0.93), (10.4, 0.88)],
-            "study_note": "3 Auffälligkeiten: Ton bei 00:02, Ton & Bild gleichzeitig bei 00:07 und Bild bei 00:10.",
+            "a_peaks": [(1.2, 0.86), (5.0, 0.95)],
+            "v_peaks": [(5.2, 0.93), (8.2, 0.88)],
+            "study_note": "3 Auffälligkeiten: Ton bei 00:01, Ton & Bild gleichzeitig bei 00:05 und Bild bei 00:08.",
         },
         {
             "id": "S11",
@@ -344,11 +358,11 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": True,
             "ai_is_correct": True,
             "error_type": None,
-            "duration_sec": 15.0,
+            "duration_sec": 4.08,
             "m_prob": 0.91, "a_prob": 0.84, "v_prob": 0.82,
-            "a_peaks": [(3.0, 0.89)],
-            "v_peaks": [(11.2, 0.90)],
-            "study_note": "2 getrennte Auffälligkeiten: Ton bei 00:03 und Bild bei 00:11.",
+            "a_peaks": [(1.1, 0.89)],
+            "v_peaks": [(3.1, 0.90)],
+            "study_note": "2 getrennte Auffälligkeiten: Ton bei 00:01 und Bild bei 00:03.",
         },
         {
             "id": "S12",
@@ -356,16 +370,19 @@ def generate_all_scenarios() -> dict:
             "ground_truth_is_fake": False,
             "ai_is_correct": False,
             "error_type": "False Positive",
-            "duration_sec": 12.0,
+            "duration_sec": 9.84,
             "m_prob": 0.74, "a_prob": 0.26, "v_prob": 0.78,
-            "a_peaks": [], "v_peaks": [(8.1, 0.84)],
-            "study_note": "False Positive: Echtes Video mit Bewegungsunschärfe bei 00:08.",
+            "a_peaks": [], "v_peaks": [(8.0, 0.84)],
+            "study_note": "False Positive: Echtes Video mit Grimasse und Verdeckung der Mundpartie durch Kartoffelchip bei 00:08.",
         },
     ]
 
     scenarios = []
     for item in specs:
-        num_steps = int(round(item["duration_sec"] * FPS))
+        video_filename = f"{item['id']}_{item['dataset_category']}.mp4"
+        actual_dur = get_actual_video_duration(video_filename, item["duration_sec"])
+        num_steps = int(round(actual_dur * FPS))
+
         a_steps = build_time_series(rng, num_steps, item["a_prob"], item["a_peaks"], FPS)
         v_steps = build_time_series(rng, num_steps, item["v_prob"], item["v_peaks"], FPS)
 
@@ -374,8 +391,8 @@ def generate_all_scenarios() -> dict:
 
         scenarios.append({
             "scenario_id": item["id"],
-            "video_filename": f"{item['id']}_{item['dataset_category']}.mp4",
-            "duration_sec": item["duration_sec"],
+            "video_filename": video_filename,
+            "duration_sec": actual_dur,
             "fps": FPS,
             "num_timesteps": num_steps,
             "study_ground_truth": {
@@ -427,7 +444,7 @@ def main():
 
     print(f"Gespeichert unter: {os.path.abspath(output_path)}\n")
     for s in dataset["scenarios"]:
-        print(f"{s['scenario_id']} | Peak-Anzeige: {s['analysis']['salient_moments']['display_text']}")
+        print(f"{s['scenario_id']} ({s['duration_sec']}s) | Peak-Anzeige: {s['analysis']['salient_moments']['display_text']}")
 
 
 if __name__ == "__main__":
